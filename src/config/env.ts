@@ -1,31 +1,32 @@
-import { existsSync } from "node:fs";
-import path from "node:path";
-import dotenv from "dotenv";
+import { Value } from '@sinclair/typebox/value'
+import dotenv from 'dotenv'
+import { existsSync } from 'node:fs'
+import path from 'node:path'
 
-const configEnv = process.env.NODE_CONFIG_ENV ?? process.env.NODE_ENV ?? "local";
+import { defineConfig } from './env.definition'
+import { ConfigSchema } from './env.types'
+
+const configEnvRaw = process.env.NODE_CONFIG_ENV ?? process.env.NODE_ENV ?? 'local'
 
 const loadEnvFile = (fileName: string) => {
-  const envPath = path.resolve(process.cwd(), fileName);
+  const envPath = path.resolve(process.cwd(), fileName)
 
   if (existsSync(envPath)) {
-    dotenv.config({ path: envPath, quiet: true });
+    dotenv.config({ path: envPath, quiet: true })
   }
-};
+}
 
-loadEnvFile(`.env.${configEnv}`);
-loadEnvFile(".env");
+loadEnvFile(`.env.${configEnvRaw}`)
+loadEnvFile('.env')
 
-const parsePort = (value: string | undefined) => {
-  const port = Number(value ?? 3000);
+const parsedConfig = defineConfig(configEnvRaw)
 
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error(`Invalid PORT value: ${value}`);
-  }
+if (!Value.Check(ConfigSchema, parsedConfig)) {
+  const errors = [...Value.Errors(ConfigSchema, parsedConfig)]
 
-  return port;
-};
+  throw new Error(
+    `Invalid environment configuration:\n${errors.map((error) => `  - ${error.path}: ${error.message}`).join('\n')}`,
+  )
+}
 
-export const env = {
-  nodeConfigEnv: configEnv,
-  port: parsePort(process.env.PORT),
-};
+export const config = parsedConfig
