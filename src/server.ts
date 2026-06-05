@@ -1,6 +1,11 @@
 import { createApp } from '@/app'
 import { config } from '@/config/env'
 
+/**
+ * Boots the API server using the configured Fastify app and port.
+ *
+ * Exits the process with a non-zero status when the server fails to listen.
+ */
 const startServer = async () => {
   const app = await createApp()
 

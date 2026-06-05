@@ -8,6 +8,11 @@ import { ConfigSchema } from './env.types'
 
 const configEnvRaw = process.env.NODE_CONFIG_ENV ?? process.env.NODE_ENV ?? 'local'
 
+/**
+ * Loads a dotenv file into `process.env` when it exists in the current working directory.
+ *
+ * @param fileName - Dotenv file name relative to the process working directory.
+ */
 const loadEnvFile = (fileName: string) => {
   const envPath = path.resolve(process.cwd(), fileName)
 
