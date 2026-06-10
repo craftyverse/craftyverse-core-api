@@ -1,10 +1,9 @@
+import { defineConfig } from '@/config/env.definition'
+import { ConfigSchema } from '@/config/env.types'
 import { Value } from '@sinclair/typebox/value'
 import dotenv from 'dotenv'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-
-import { defineConfig } from './env.definition'
-import { ConfigSchema } from './env.types'
 
 const configEnvRaw = process.env.NODE_CONFIG_ENV ?? process.env.NODE_ENV ?? 'local'
 
