@@ -37,7 +37,7 @@ jobs:
       - name: Install node and dependencies
         uses: ./.github/actions/install-node-and-dependencies
         with:
-          node-version: "18"
+          node-version: "22"
           npm-token: ${{ secrets.NPM_TOKEN }}
           working-directory: .
 
