@@ -28,6 +28,10 @@ runs:
       run: npm install -g pnpm
       shell: bash
 
+    - name: Configure pnpm store
+      run: pnpm config set store-dir ~/.pnpm-store
+      shell: bash
+
     - name: Cache pnpm store
       uses: actions/cache@v4
       with:
@@ -46,3 +50,5 @@ runs:
         pnpm install --frozen-lockfile
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      env:
+        NODE_AUTH_TOKEN: ${{ inputs.npm-token }}

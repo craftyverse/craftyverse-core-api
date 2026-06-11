@@ -6,10 +6,6 @@ on:
       - opened
       - synchronize
       - reopened
-    paths:
-      - "craftyverse-core-api/**"
-      - ".github/actions/install-node-and-dependencies/**"
-      - ".github/workflows/core-api-ci.yml"
   workflow_dispatch:
 
 jobs:
@@ -23,13 +19,12 @@ jobs:
       - name: Install node and dependencies
         uses: ./.github/actions/install-node-and-dependencies
         with:
-          node-version: "18"
+          node-version: "22"
           npm-token: ${{ secrets.NPM_TOKEN }}
-          working-directory: craftyverse-core-api
+          working-directory: .
 
       - name: Run linters
-        run: pnpm code:lint
-        working-directory: craftyverse-core-api
+        run: pnpm lint
 
   test:
     name: Test
@@ -44,8 +39,7 @@ jobs:
         with:
           node-version: "18"
           npm-token: ${{ secrets.NPM_TOKEN }}
-          working-directory: craftyverse-core-api
+          working-directory: .
 
       - name: Run unit tests
         run: pnpm test
-        working-directory: craftyverse-core-api
