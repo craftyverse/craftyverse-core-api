@@ -1,6 +1,6 @@
+import type { ServiceFactories } from '@/app'
 import 'fastify'
 import type { FastifySchema } from 'fastify'
-import type { ServiceFactories } from '@/app'
 
 declare global {
   type RouteSchema = FastifySchema & {
