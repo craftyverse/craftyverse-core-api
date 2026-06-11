@@ -8,5 +8,11 @@ import { healthController } from '@/plugins/health/controllers/health.controller
  * @param app - Fastify instance receiving the health routes.
  */
 export default async function healthRoutes(app: FastifyInstance) {
-  app.get('/health', healthController)
+  app.get(
+    '/health',
+    {
+      requiresAccessToken: false,
+    },
+    healthController,
+  )
 }

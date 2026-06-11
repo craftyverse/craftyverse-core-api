@@ -6,13 +6,19 @@
   "main": "index.js",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "cross-env NODE_OPTIONS=\"--import tsx\" vitest run --reporter=verbose",
+    "test:watch": "cross-env NODE_OPTIONS=\"--import tsx\" vitest",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "_dev": "node --watch --import tsx src/server.ts | pino-pretty --colorize",
-    "_dev:inspect": "node --watch --inspect=9229 --import tsx src/server.ts | pino-pretty --colorize",
-    "dev": "cross-env NODE_CONFIG_ENV=local pnpm run _dev"
+    "_dev": "tsx watch src/server.ts | pino-pretty --colorize",
+    "_dev:inspect": "tsx watch --inspect=9229 src/server.ts | pino-pretty --colorize",
+    "dev": "cross-env NODE_CONFIG_ENV=local pnpm run _dev",
+    "migration:create": "sh -c 'typeorm migration:create --esm src/db/migrations/$1' --",
+    "migration:generate": "sh -c 'node --import tsx ./node_modules/typeorm/cli.js migration:generate --esm -d src/db/data-source.ts src/db/migrations/$1' --",
+    "migration:up": "node --import tsx ./node_modules/typeorm/cli.js migration:run -d src/db/data-source.ts",
+    "migration:test:up": "sh -c 'DATABASE_URL=${TEST_DATABASE_URL:-postgresql://tonyli@localhost:5432/craftyverse_test} node --import tsx ./node_modules/typeorm/cli.js migration:run -d src/db/data-source.ts'",
+    "migration:down": "node --import tsx ./node_modules/typeorm/cli.js migration:revert -d src/db/data-source.ts",
+    "migration:show": "node --import tsx ./node_modules/typeorm/cli.js migration:show -d src/db/data-source.ts"
   },
   "keywords": [],
   "author": "",
@@ -20,14 +26,20 @@
   "packageManager": "pnpm@10.28.0",
   "dependencies": {
     "@auth0/auth0-fastify": "^1.3.0",
+    "@craftyverse/types": "^0.1.3",
     "@fastify/autoload": "^6.3.1",
     "@fastify/cookie": "^11.0.2",
     "@fastify/cors": "^11.2.0",
-    "auth0": "^5.11.0",
     "@sinclair/typebox": "^0.34.49",
+    "@types/http-errors": "^2.0.5",
+    "auth0": "^5.11.0",
     "cross-env": "^10.1.0",
     "dotenv": "^17.4.2",
-    "fastify": "^5.8.5"
+    "fastify": "^5.8.5",
+    "http-errors": "^2.0.1",
+    "pg": "^8.21.0",
+    "reflect-metadata": "^0.2.2",
+    "typeorm": "^1.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
