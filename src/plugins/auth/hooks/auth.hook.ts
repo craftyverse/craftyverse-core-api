@@ -9,28 +9,31 @@ type AccessTokenRouteOptions = RouteOptions & {
  */
 async function accessTokenRouteLogging(app: FastifyInstance) {
   app.addHook('onRoute', (routeOptions: RouteOptions) => {
-    const { requiresAccessToken } = routeOptions as AccessTokenRouteOptions
-    const logContext = {
-      method: routeOptions.method,
-      path: routeOptions.url,
+    if (routeOptions.method === 'HEAD') {
+      return
     }
 
+    const { requiresAccessToken } = routeOptions as AccessTokenRouteOptions
+    const route = `${routeOptions.method} ${routeOptions.url}`
+
     if (requiresAccessToken === true || routeOptions.config?.requiresAccessToken === true) {
-      app.log.info(logContext, 'Protected route: requires access token')
+      app.log.info(`Protected route: requires access token (${route})`)
       return
     }
 
     if (requiresAccessToken === false || routeOptions.config?.requiresAccessToken === false) {
-      app.log.info(logContext, 'Public route: does not require access token')
+      app.log.info(`Public route: does not require access token (${route})`)
       return
     }
 
-    app.log.warn(logContext, 'Unclassified route: requiresAccessToken is not set')
+    app.log.warn(`Unclassified route: requiresAccessToken is not set (${route})`)
   })
 }
 
 Object.defineProperty(accessTokenRouteLogging, Symbol.for('skip-override'), {
   value: true,
 })
+
+export const autoload = false
 
 export default accessTokenRouteLogging

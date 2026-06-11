@@ -27,3 +27,5 @@ export const createAuthService = (authClient: ManagementClient, logger: FastifyB
     userExists,
   }
 }
+
+export type AuthService = ReturnType<typeof createAuthService>

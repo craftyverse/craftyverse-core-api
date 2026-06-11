@@ -1,7 +1,7 @@
 import fastify from 'fastify'
 import { describe, expect, it, vi } from 'vitest'
 
-import accessTokenRouteLogging from './access-token-route-logging'
+import accessTokenRouteLogging from './auth.hook'
 
 describe('accessTokenRouteLogging', () => {
   it('logs protected, public, and unclassified route registrations', async () => {
@@ -30,18 +30,9 @@ describe('accessTokenRouteLogging', () => {
 
     app.get('/unclassified', async () => ({ ok: true }))
 
-    expect(info).toHaveBeenCalledWith(
-      { method: 'GET', path: '/protected' },
-      'Protected route: requires access token',
-    )
-    expect(info).toHaveBeenCalledWith(
-      { method: 'GET', path: '/public' },
-      'Public route: does not require access token',
-    )
-    expect(warn).toHaveBeenCalledWith(
-      { method: 'GET', path: '/unclassified' },
-      'Unclassified route: requiresAccessToken is not set',
-    )
+    expect(info).toHaveBeenCalledWith('Protected route: requires access token (GET /protected)')
+    expect(info).toHaveBeenCalledWith('Public route: does not require access token (GET /public)')
+    expect(warn).toHaveBeenCalledWith('Unclassified route: requiresAccessToken is not set (GET /unclassified)')
 
     await app.close()
   })
