@@ -1,11 +1,16 @@
-import { afterEach, beforeEach, vi, type Mocked } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, vi, type Mocked } from 'vitest'
 
-import { createApp } from '@/app'
+import type { createApp } from '@/app'
 import type { AuthService } from '@/plugins/auth/service/auth.service'
+
+type CreateApp = typeof createApp
+type TestApp = Awaited<ReturnType<CreateApp>>
+
+let createTestApp: CreateApp
 
 declare global {
   // eslint-disable-next-line no-var
-  var app: Awaited<ReturnType<typeof createApp>>
+  var app: TestApp
   // eslint-disable-next-line no-var
   var authService: Mocked<AuthService>
 }
@@ -49,9 +54,23 @@ const createMockService = <T extends object>(name: string) => {
   ) as Mocked<T>
 }
 
+beforeAll(async () => {
+  const testDatabaseUrl = process.env.TEST_DATABASE_URL?.trim() || 'postgresql://tonyli@localhost:5432/craftyverse_test'
+
+  if (!testDatabaseUrl.includes('_test')) {
+    throw new Error(`Refusing to run tests against a non-test database: ${testDatabaseUrl}`)
+  }
+
+  process.env.DATABASE_URL = testDatabaseUrl
+
+  const appModule = await import('@/app')
+  createTestApp = appModule.createApp
+})
+
 beforeEach(async () => {
   globalThis.authService = createMockService<AuthService>('authService')
-  globalThis.app = await createApp({
+  globalThis.app = await createTestApp({
+    connectDatabase: true,
     logger: false,
     services: {
       auth: () => globalThis.authService,
@@ -62,4 +81,12 @@ beforeEach(async () => {
 afterEach(async () => {
   await globalThis.app?.close()
   vi.restoreAllMocks()
+})
+
+afterAll(async () => {
+  const { AppDataSource } = await import('@/db/data-source')
+
+  if (AppDataSource.isInitialized) {
+    await AppDataSource.destroy()
+  }
 })

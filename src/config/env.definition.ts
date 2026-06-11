@@ -66,6 +66,9 @@ export const defineConfig = (configEnvRaw: string): ConfigType => {
     env: {
       name: configEnvName,
     },
+    db: {
+      url: requireEnv('DATABASE_URL'),
+    },
     users: {
       auth0: {
         domain: requireEnv('AUTH0_DOMAIN'),

@@ -1,14 +1,15 @@
-import fastifyCookie from "@fastify/cookie";
-import cors from "@fastify/cors";
-import fastify, { type FastifyBaseLogger, type FastifyServerOptions } from "fastify";
-import AutoLoad from "@fastify/autoload";
-import { fileURLToPath } from "node:url";
-import { join } from "path";
-import accessTokenRouteLogging from "@/plugins/auth/hooks/auth.hook";
-import { buildAuthService } from "@/plugins/auth/service";
-import type { AuthService } from "@/plugins/auth/service/auth.service";
+import { AppDataSource } from '@/db/data-source'
+import accessTokenRouteLogging from '@/plugins/auth/hooks/auth.hook'
+import { buildAuthService } from '@/plugins/auth/service'
+import type { AuthService } from '@/plugins/auth/service/auth.service'
+import AutoLoad from '@fastify/autoload'
+import fastifyCookie from '@fastify/cookie'
+import cors from '@fastify/cors'
+import fastify, { type FastifyBaseLogger, type FastifyServerOptions } from 'fastify'
+import { fileURLToPath } from 'node:url'
+import { join } from 'path'
 
-const __dirname = fileURLToPath(new URL(".", import.meta.url));
+const __dirname = fileURLToPath(new URL('.', import.meta.url))
 
 export type ServiceFactories = {
   auth: (logger: FastifyBaseLogger) => AuthService
@@ -16,6 +17,7 @@ export type ServiceFactories = {
 
 type CreateAppOptions = FastifyServerOptions & {
   services?: Partial<ServiceFactories>
+  connectDatabase?: boolean
 }
 
 /**
@@ -26,7 +28,11 @@ type CreateAppOptions = FastifyServerOptions & {
  * @returns A configured Fastify application ready to listen or be injected in tests.
  */
 export const createApp = async (options: CreateAppOptions = {}) => {
-  const { services: serviceOverrides = {}, ...fastifyOptions } = options
+  const {
+    connectDatabase = process.env.NODE_ENV !== 'test',
+    services: serviceOverrides = {},
+    ...fastifyOptions
+  } = options
   const services: ServiceFactories = {
     auth: buildAuthService,
     ...serviceOverrides,
@@ -36,25 +42,38 @@ export const createApp = async (options: CreateAppOptions = {}) => {
     bodyLimit: 2 * 1024 * 1024,
     logger: true,
     ...fastifyOptions,
-  });
+  })
 
   app.register(cors, {
     origin: true,
     credentials: true,
-  });
+  })
 
-  app.register(fastifyCookie);
-  app.register(accessTokenRouteLogging);
-  app.decorate("services", services);
+  app.register(fastifyCookie)
+  app.register(accessTokenRouteLogging)
+  app.decorate('services', services)
+
+  if (connectDatabase) {
+    if (!AppDataSource.isInitialized) {
+      await AppDataSource.initialize()
+      app.log.info('Database successfully connected')
+
+      app.addHook('onClose', async () => {
+        if (AppDataSource.isInitialized) {
+          await AppDataSource.destroy()
+        }
+      })
+    }
+  }
 
   /** AutoLoad **/
   // Do not touch the following lines
   // This loads all plugins defined in the plugins directory.
   await app.register(AutoLoad, {
-    dir: join(__dirname, "plugins"),
+    dir: join(__dirname, 'plugins'),
     dirNameRoutePrefix: false,
     ignorePattern: /(\(no-autoload\)(\/|$)|\.test\.(ts|js)x?$)/,
-  });
+  })
 
-  return app;
-};
+  return app
+}
