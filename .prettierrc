@@ -1,0 +1,10 @@
+{
+  "semi": false,
+  "singleQuote": true,
+  "jsxSingleQuote": true,
+  "trailingComma": "all",
+  "printWidth": 120,
+  "organizeImportsSkipDestructiveCodeActions": true,
+  "endOfLine": "lf",
+  "plugins": ["prettier-plugin-organize-imports"]
+}
