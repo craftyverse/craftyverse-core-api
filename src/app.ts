@@ -1,5 +1,5 @@
-import { AppDataSource } from '@/db/data-source'
 import { config } from '@/config/env'
+import { AppDataSource } from '@/db/data-source'
 import accessTokenRouteLogging from '@/plugins/auth/hooks/auth.hook'
 import { buildAuthService } from '@/plugins/auth/service'
 import type { AuthService } from '@/plugins/auth/service/auth.service'
