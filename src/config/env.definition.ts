@@ -69,6 +69,9 @@ export const defineConfig = (configEnvRaw: string): ConfigType => {
     db: {
       url: requireEnv('DATABASE_URL'),
     },
+    security: {
+      serviceToken: requireEnv('CORE_API_SERVICE_TOKEN'),
+    },
     users: {
       auth0: {
         domain: requireEnv('AUTH0_DOMAIN'),

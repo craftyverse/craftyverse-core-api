@@ -36,14 +36,11 @@ describe('createAuthService', () => {
       expect(warn).not.toHaveBeenCalled()
     })
 
-    it('logs and throws unauthorized when Auth0 returns no users', async () => {
+    it('logs and returns false when Auth0 returns no users', async () => {
       const { listUsersByEmail, service, warn } = createSubject()
       listUsersByEmail.mockResolvedValue([] as never)
 
-      await expect(service.userExists('missing@example.com')).rejects.toMatchObject({
-        message: 'User does not exist in Auth0',
-        status: 401,
-      })
+      await expect(service.userExists('missing@example.com')).resolves.toBe(false)
 
       expect(warn).toHaveBeenCalledWith({
         email: 'missing@example.com',
@@ -51,14 +48,11 @@ describe('createAuthService', () => {
       })
     })
 
-    it('logs and throws unauthorized when Auth0 returns no result', async () => {
+    it('logs and returns false when Auth0 returns no result', async () => {
       const { listUsersByEmail, service, warn } = createSubject()
       listUsersByEmail.mockResolvedValue(undefined as never)
 
-      await expect(service.userExists('missing@example.com')).rejects.toMatchObject({
-        message: 'User does not exist in Auth0',
-        status: 401,
-      })
+      await expect(service.userExists('missing@example.com')).resolves.toBe(false)
 
       expect(warn).toHaveBeenCalledWith({
         email: 'missing@example.com',

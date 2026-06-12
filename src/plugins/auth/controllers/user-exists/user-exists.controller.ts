@@ -1,6 +1,5 @@
 import { CoreTypes } from '@craftyverse/types'
 import type { FastifyReply, FastifyRequest } from 'fastify'
-import createError from 'http-errors'
 
 export const UserExistsSchema: RouteSchema = {
   description: 'Check if user is registered',
@@ -9,7 +8,9 @@ export const UserExistsSchema: RouteSchema = {
 }
 
 export const UserExistsRouteOptions = {
-  requiresAccessToken: false,
+  config: {
+    requiresAccessToken: true,
+  },
   schema: UserExistsSchema,
 }
 
@@ -24,13 +25,6 @@ export const userExistsController = async (
   const email = decodeURIComponent(request.query.email.trim())
 
   const userExists = await authService.userExists(email)
-
-  if (!userExists) {
-    request.log.error({
-      message: 'User not found',
-      status: createError.NotFound,
-    })
-  }
 
   return reply.send({
     email,

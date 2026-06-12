@@ -10,6 +10,9 @@ export const ConfigSchema = Type.Object({
   db: Type.Object({
     url: Type.String(),
   }),
+  security: Type.Object({
+    serviceToken: Type.String({ minLength: 1 }),
+  }),
   users: Type.Object({
     auth0: Type.Object({
       domain: Type.String({ minLength: 1 }),

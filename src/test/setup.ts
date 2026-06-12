@@ -70,7 +70,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   globalThis.authService = createMockService<AuthService>('authService')
   globalThis.app = await createTestApp({
-    connectDatabase: true,
+    connectDatabase: false,
     logger: false,
     services: {
       auth: () => globalThis.authService,

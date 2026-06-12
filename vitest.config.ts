@@ -10,6 +10,7 @@ export default defineConfig({
       AUTH0_CLIENT_ID: 'test-client-id',
       AUTH0_CLIENT_SECRET: 'test-client-secret',
       AUTH0_DOMAIN: 'test.auth0.local',
+      CORE_API_SERVICE_TOKEN: 'test-service-token',
       NODE_CONFIG_ENV: 'local',
     },
     environment: 'node',
