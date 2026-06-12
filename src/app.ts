@@ -1,4 +1,5 @@
 import { AppDataSource } from '@/db/data-source'
+import { config } from '@/config/env'
 import accessTokenRouteLogging from '@/plugins/auth/hooks/auth.hook'
 import { buildAuthService } from '@/plugins/auth/service'
 import type { AuthService } from '@/plugins/auth/service/auth.service'
@@ -50,7 +51,9 @@ export const createApp = async (options: CreateAppOptions = {}) => {
   })
 
   app.register(fastifyCookie)
-  app.register(accessTokenRouteLogging)
+  app.register(accessTokenRouteLogging, {
+    serviceToken: config.security.serviceToken,
+  })
   app.decorate('services', services)
 
   if (connectDatabase) {
