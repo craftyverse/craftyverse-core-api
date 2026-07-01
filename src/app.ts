@@ -1,23 +1,18 @@
 import { config } from '@/config/env'
 import { AppDataSource } from '@/db/data-source'
 import accessTokenRouteLogging from '@/plugins/auth/hooks/auth.hook'
-import { buildAuthService } from '@/plugins/auth/service'
-import type { AuthService } from '@/plugins/auth/service/auth.service'
+import { decorateServices, type ServiceOverrides } from '@/services'
 import AutoLoad from '@fastify/autoload'
 import fastifyCookie from '@fastify/cookie'
 import cors from '@fastify/cors'
-import fastify, { type FastifyBaseLogger, type FastifyServerOptions } from 'fastify'
+import fastify, { type FastifyServerOptions } from 'fastify'
 import { fileURLToPath } from 'node:url'
 import { join } from 'path'
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url))
 
-export type ServiceFactories = {
-  auth: (logger: FastifyBaseLogger) => AuthService
-}
-
 type CreateAppOptions = FastifyServerOptions & {
-  services?: Partial<ServiceFactories>
+  services?: ServiceOverrides
   connectDatabase?: boolean
 }
 
@@ -34,10 +29,6 @@ export const createApp = async (options: CreateAppOptions = {}) => {
     services: serviceOverrides = {},
     ...fastifyOptions
   } = options
-  const services: ServiceFactories = {
-    auth: buildAuthService,
-    ...serviceOverrides,
-  }
 
   const app = fastify({
     bodyLimit: 2 * 1024 * 1024,
@@ -54,7 +45,7 @@ export const createApp = async (options: CreateAppOptions = {}) => {
   app.register(accessTokenRouteLogging, {
     serviceToken: config.security.serviceToken,
   })
-  app.decorate('services', services)
+  decorateServices(app, serviceOverrides)
 
   if (connectDatabase) {
     if (!AppDataSource.isInitialized) {

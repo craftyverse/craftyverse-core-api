@@ -1,18 +1,18 @@
-import { afterAll, afterEach, beforeAll, beforeEach, vi, type Mocked } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, expect, vi, type Mocked } from 'vitest'
 
-import type { createApp } from '@/app'
-import type { AuthService } from '@/plugins/auth/service/auth.service'
+import { AppDataSource } from '@/db/data-source'
+import type { AuthServiceType } from '@/plugins/auth/service/auth.service'
 
-type CreateApp = typeof createApp
+type CreateApp = typeof import('@/app')['createApp']
 type TestApp = Awaited<ReturnType<CreateApp>>
 
-let createTestApp: CreateApp
+const requiresTestApp = () => expect.getState().testPath?.includes('/controllers/') ?? false
 
 declare global {
   // eslint-disable-next-line no-var
   var app: TestApp
   // eslint-disable-next-line no-var
-  var authService: Mocked<AuthService>
+  var authService: Mocked<AuthServiceType>
 }
 
 /**
@@ -54,38 +54,65 @@ const createMockService = <T extends object>(name: string) => {
   ) as Mocked<T>
 }
 
-beforeAll(async () => {
-  const testDatabaseUrl = process.env.TEST_DATABASE_URL?.trim() || 'postgresql://tonyli@localhost:5432/craftyverse_test'
+const truncateTables = async () => {
+  const tables = await AppDataSource.query<{ table_name: string }[]>(`
+    SELECT table_name
+    FROM information_schema.tables
+    WHERE table_schema = current_schema()
+      AND table_type = 'BASE TABLE'
+      AND table_name != 'migrations'
+  `)
 
-  if (!testDatabaseUrl.includes('_test')) {
+  if (tables.length === 0) {
+    return
+  }
+
+  const tableNames = tables.map(({ table_name }) => `"${table_name.replaceAll('"', '""')}"`).join(', ')
+
+  await AppDataSource.query(`TRUNCATE TABLE ${tableNames} RESTART IDENTITY CASCADE`)
+}
+
+beforeAll(async () => {
+  const testDatabaseUrl = process.env.DATABASE_URL?.trim()
+
+  if (!testDatabaseUrl?.includes('_test')) {
     throw new Error(`Refusing to run tests against a non-test database: ${testDatabaseUrl}`)
   }
 
-  process.env.DATABASE_URL = testDatabaseUrl
+  if (!AppDataSource.isInitialized) {
+    await AppDataSource.initialize()
+  }
 
-  const appModule = await import('@/app')
-  createTestApp = appModule.createApp
+  await AppDataSource.runMigrations()
 })
 
 beforeEach(async () => {
-  globalThis.authService = createMockService<AuthService>('authService')
-  globalThis.app = await createTestApp({
+  if (!requiresTestApp()) {
+    return
+  }
+
+  await truncateTables()
+
+  const [{ createApp }, { buildUserService }] = await Promise.all([import('@/app'), import('@/plugins/user/service')])
+
+  globalThis.authService = createMockService<AuthServiceType>('authService')
+  globalThis.app = await createApp({
     connectDatabase: false,
     logger: false,
     services: {
       auth: () => globalThis.authService,
+      user: buildUserService,
     },
   })
 })
 
 afterEach(async () => {
   await globalThis.app?.close()
+  globalThis.app = undefined as never
   vi.restoreAllMocks()
 })
 
 afterAll(async () => {
-  const { AppDataSource } = await import('@/db/data-source')
-
   if (AppDataSource.isInitialized) {
     await AppDataSource.destroy()
   }

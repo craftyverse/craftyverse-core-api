@@ -25,7 +25,7 @@ if (!databaseUrl) {
 export const AppDataSource = new DataSource({
   type: 'postgres',
   url: databaseUrl,
-  entities: ['src/**/*.entity.ts'],
-  migrations: ['src/db/migrations/*.ts'],
+  entities: [path.resolve(process.cwd(), 'src/**/*.model.ts')],
+  migrations: [path.resolve(process.cwd(), 'src/db/migrations/*.ts')],
   synchronize: false,
 })

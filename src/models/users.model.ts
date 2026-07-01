@@ -23,4 +23,10 @@ export class UserEntity extends TimestampEntity {
 
   @Column({ name: 'otp_hash_expiration', type: 'timestamp', nullable: true })
   otpHashExpiration?: string
+
+  @Column({ name: 'otp_attempts', type: 'integer', default: 0 })
+  otpAttempts!: number
+
+  @Column({ name: 'otp_last_sent_at', type: 'timestamp', nullable: true })
+  otpLastSentAt?: string
 }

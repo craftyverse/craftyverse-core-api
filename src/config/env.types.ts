@@ -5,7 +5,7 @@ export const ConfigSchema = Type.Object({
     port: Type.Integer({ minimum: 1, maximum: 65535 }),
   }),
   env: Type.Object({
-    name: Type.Union([Type.Literal('local'), Type.Literal('staging'), Type.Literal('production')]),
+    name: Type.Union([Type.Literal('local'), Type.Literal('test'), Type.Literal('staging'), Type.Literal('production')]),
   }),
   db: Type.Object({
     url: Type.String(),
@@ -18,6 +18,17 @@ export const ConfigSchema = Type.Object({
       domain: Type.String({ minLength: 1 }),
       clientId: Type.String({ minLength: 1 }),
       clientSecret: Type.String({ minLength: 1 }),
+    }),
+  }),
+  services: Type.Object({
+    email: Type.Object({
+      host: Type.String(),
+      port: Type.Number(),
+      secure: Type.Boolean(),
+      username: Type.String(),
+      password: Type.String(),
+      from: Type.String(),
+      name: Type.String(),
     }),
   }),
 })

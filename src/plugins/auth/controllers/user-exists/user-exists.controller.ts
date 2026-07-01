@@ -1,4 +1,5 @@
 import { CoreTypes } from '@craftyverse/types'
+import { getRequestServices } from '@/services'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 
 export const UserExistsSchema: RouteSchema = {
@@ -21,7 +22,7 @@ export const userExistsController = async (
   }>,
   reply: FastifyReply,
 ) => {
-  const authService = request.server.services.auth(request.log)
+  const { auth: authService } = getRequestServices(request)
   const email = decodeURIComponent(request.query.email.trim())
 
   const userExists = await authService.userExists(email)
