@@ -1,19 +1,14 @@
-import {
-  RegisterUserReplySchema,
-  RegisterUserRequestSchema,
-  type RegisterUserReply,
-  type RegisterUserRequest,
-} from '@/plugins/auth/controllers/register-user/register-user.schema'
 import { getRequestServices } from '@/services'
+import { CoreTypes } from '@craftyverse/types'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import createError from 'http-errors'
 
 export const RegisterUserSchema: RouteSchema = {
-  body: RegisterUserRequestSchema,
+  body: CoreTypes.auth.RegisterUserRequestSchema,
   description: 'Register user',
   tags: ['auth', 'user'],
   response: {
-    200: RegisterUserReplySchema,
+    200: CoreTypes.auth.RegisterUserReplySchema,
   },
 }
 
@@ -26,8 +21,8 @@ export const RegisterUserRouteOptions = {
 
 export const registerUserController = async (
   request: FastifyRequest<{
-    Body: RegisterUserRequest
-    Reply: RegisterUserReply
+    Body: CoreTypes.auth.RegisterUserRequest
+    Reply: CoreTypes.auth.RegisterUserReply
   }>,
   reply: FastifyReply,
 ) => {
