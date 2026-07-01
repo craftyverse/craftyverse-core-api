@@ -1,17 +1,16 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, vi, type Mocked } from 'vitest'
 
+import type { createApp } from '@/app'
 import { AppDataSource } from '@/db/data-source'
 import type { AuthServiceType } from '@/plugins/auth/service/auth.service'
 
-type CreateApp = (typeof import('@/app'))['createApp']
+type CreateApp = typeof createApp
 type TestApp = Awaited<ReturnType<CreateApp>>
 
 const requiresTestApp = () => expect.getState().testPath?.includes('/controllers/') ?? false
 
 declare global {
-  // eslint-disable-next-line no-var
   var app: TestApp
-  // eslint-disable-next-line no-var
   var authService: Mocked<AuthServiceType>
 }
 
