@@ -22,14 +22,14 @@ const parsePort = (value: string | undefined) => {
  *
  * @param value - Raw `NODE_CONFIG_ENV` or `NODE_ENV` value.
  * @returns The validated config environment name.
- * @throws When the environment name is not `local`, `staging`, or `production`.
+ * @throws When the environment name is not `local`, `test`, `staging`, or `production`.
  */
 const parseConfigEnvName = (value: string): ConfigType['env']['name'] => {
-  if (value === 'local' || value === 'staging' || value === 'production') {
+  if (value === 'local' || value === 'test' || value === 'staging' || value === 'production') {
     return value
   }
 
-  throw new Error(`Invalid NODE_CONFIG_ENV: ${value}. Expected local, staging, or production.`)
+  throw new Error(`Invalid NODE_CONFIG_ENV: ${value}. Expected local, test, staging, or production.`)
 }
 
 /**
@@ -77,6 +77,17 @@ export const defineConfig = (configEnvRaw: string): ConfigType => {
         domain: requireEnv('AUTH0_DOMAIN'),
         clientId: requireEnv('AUTH0_CLIENT_ID'),
         clientSecret: requireEnv('AUTH0_CLIENT_SECRET'),
+      },
+    },
+    services: {
+      email: {
+        host: requireEnv('SMTP_HOST'),
+        port: 2525,
+        username: requireEnv('SMTP_USERNAME'),
+        password: requireEnv('SMTP_PASS'),
+        secure: configEnvName === 'local' || configEnvName === 'test' ? false : true,
+        from: requireEnv('SMTP_FROM'),
+        name: requireEnv('SMTP_NAME'),
       },
     },
   }

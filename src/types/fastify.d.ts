@@ -1,4 +1,4 @@
-import type { ServiceFactories } from '@/app'
+import type { ServiceFactories } from '@/services'
 import 'fastify'
 import type { FastifySchema } from 'fastify'
 

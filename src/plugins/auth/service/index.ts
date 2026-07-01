@@ -1,5 +1,6 @@
 import { config } from '@/config/env'
 import { createAuthService } from '@/plugins/auth/service/auth.service'
+import { buildEmailService } from '@/plugins/email/service'
 import { ManagementClient } from 'auth0'
 import type { FastifyBaseLogger } from 'fastify'
 
@@ -11,4 +12,7 @@ const buildAuth0Client = () =>
     audience: `https://${config.users.auth0.domain}/api/v2/`,
   })
 
-export const buildAuthService = (logger: FastifyBaseLogger) => createAuthService(buildAuth0Client(), logger)
+export const buildAuthService = (logger: FastifyBaseLogger) =>
+  createAuthService(buildAuth0Client(), logger, buildEmailService(logger))
+
+export type { AuthServiceType } from '@/plugins/auth/service/auth.service'
