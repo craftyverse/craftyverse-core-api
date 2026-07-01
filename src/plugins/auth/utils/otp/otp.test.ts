@@ -4,9 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createOtpRecord, generateOtp, hashOtp, verifyOtp } from './otp'
 
 const mockRandomInt = (value: number) => {
-  return vi
-    .spyOn(crypto, 'randomInt')
-    .mockImplementation((() => value) as (min: number, max: number) => number)
+  return vi.spyOn(crypto, 'randomInt').mockImplementation((() => value) as (min: number, max: number) => number)
 }
 
 describe('otp utilities', () => {
@@ -26,9 +24,7 @@ describe('otp utilities', () => {
 
   describe('FUNCTION - hashOtp', () => {
     it('returns the sha256 hex digest for an OTP', () => {
-      expect(hashOtp('123456')).toBe(
-        '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92',
-      )
+      expect(hashOtp('123456')).toBe('8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92')
     })
 
     it('returns different hashes for different OTP values', () => {

@@ -5,7 +5,12 @@ export const ConfigSchema = Type.Object({
     port: Type.Integer({ minimum: 1, maximum: 65535 }),
   }),
   env: Type.Object({
-    name: Type.Union([Type.Literal('local'), Type.Literal('test'), Type.Literal('staging'), Type.Literal('production')]),
+    name: Type.Union([
+      Type.Literal('local'),
+      Type.Literal('test'),
+      Type.Literal('staging'),
+      Type.Literal('production'),
+    ]),
   }),
   db: Type.Object({
     url: Type.String(),

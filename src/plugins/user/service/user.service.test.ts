@@ -32,9 +32,8 @@ describe('createUserService', () => {
   beforeAll(async () => {
     ;({ AppDataSource } = await import('@/db/data-source'))
     const { CreateUserTable1781159177933 } = await import('@/db/migrations/1781159177933-create-user-table')
-    const { AddAdditionalOptFieldsToUserTable1782371812584 } = await import(
-      '@/db/migrations/1782371812584-add-additional-opt-fields-to-user-table'
-    )
+    const { AddAdditionalOptFieldsToUserTable1782371812584 } =
+      await import('@/db/migrations/1782371812584-add-additional-opt-fields-to-user-table')
     const { UserEntity } = await import('@/models/users.model')
 
     AppDataSource.setOptions({

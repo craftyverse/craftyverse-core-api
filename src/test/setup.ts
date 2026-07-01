@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, vi, type Mocked } f
 import { AppDataSource } from '@/db/data-source'
 import type { AuthServiceType } from '@/plugins/auth/service/auth.service'
 
-type CreateApp = typeof import('@/app')['createApp']
+type CreateApp = (typeof import('@/app'))['createApp']
 type TestApp = Awaited<ReturnType<CreateApp>>
 
 const requiresTestApp = () => expect.getState().testPath?.includes('/controllers/') ?? false

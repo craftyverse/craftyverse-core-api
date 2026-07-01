@@ -1,5 +1,5 @@
-import { CoreTypes } from '@craftyverse/types'
 import { getRequestServices } from '@/services'
+import { CoreTypes } from '@craftyverse/types'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 
 export const UserExistsSchema: RouteSchema = {

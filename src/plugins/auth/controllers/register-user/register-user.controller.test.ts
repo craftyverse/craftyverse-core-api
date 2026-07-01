@@ -13,7 +13,10 @@ const validBody = {
 describe('registerUserController', () => {
   it('creates a user, sends a verification email, persists OTP fields, and returns the updated user', async () => {
     globalThis.authService.userExists.mockResolvedValue(false)
-    globalThis.authService.registerUser.mockResolvedValue({ email: 'person@example.com', user_id: 'auth0|123' } as never)
+    globalThis.authService.registerUser.mockResolvedValue({
+      email: 'person@example.com',
+      user_id: 'auth0|123',
+    } as never)
     globalThis.authService.sendVerificationEmail.mockResolvedValue({
       otpAttempts: 0,
       otpHash: 'hashed-otp',

@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify'
-import { getMockFor } from 'nodemailer-mock'
 import type { NodemailerMock } from 'nodemailer-mock'
+import { getMockFor } from 'nodemailer-mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createEmailService } from './email.service'
