@@ -1,1 +1,1 @@
-export { createOtpRecord, verifyOtp } from '@/plugins/auth/utils/otp/otp'
+export { createOtpRecord, hashOtp, verifyOtp } from '@/plugins/auth/utils/otp/otp'

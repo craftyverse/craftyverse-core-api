@@ -11,7 +11,7 @@ const validBody = {
 }
 
 describe('registerUserController', () => {
-  it('creates a user, sends a verification email, persists OTP fields, and returns the updated user', async () => {
+  it('creates a user, saves the Auth0 user ID, sends a verification email, persists OTP fields, and returns the updated user', async () => {
     globalThis.authService.userExists.mockResolvedValue(false)
     globalThis.authService.registerUser.mockResolvedValue({
       email: 'person@example.com',
@@ -56,6 +56,7 @@ describe('registerUserController', () => {
     })
 
     expect(persistedUser).toMatchObject({
+      auth0UserId: 'auth0|123',
       email: 'person@example.com',
       firstName: 'Ada',
       lastName: 'Lovelace',
