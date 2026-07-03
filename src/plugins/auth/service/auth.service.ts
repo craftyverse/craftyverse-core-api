@@ -169,12 +169,9 @@ export const createAuthService = (
         throw createError.BadRequest(message)
       }
 
-      await authClient.users.update(
-        args.user.auth0UserId,
-        {
-          email_verified: true,
-        },
-      )
+      await authClient.users.update(args.user.auth0UserId, {
+        email_verified: true,
+      })
 
       return {
         verified: true,

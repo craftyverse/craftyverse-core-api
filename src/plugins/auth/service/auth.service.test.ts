@@ -200,12 +200,9 @@ describe('createAuthService', () => {
           otpAttempts: 3,
         },
       })
-      expect(updateUser).toHaveBeenCalledWith(
-        'auth0|123',
-        {
-          email_verified: true,
-        },
-      )
+      expect(updateUser).toHaveBeenCalledWith('auth0|123', {
+        email_verified: true,
+      })
       expect(error).not.toHaveBeenCalled()
     })
 
