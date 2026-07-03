@@ -25,6 +25,7 @@ export default defineConfig({
       SMTP_USERNAME: 'test-smtp-user',
     },
     environment: 'node',
+    fileParallelism: false,
     include: [
       'src/**/*.test.ts',
       'src/**/*.test.tsx',

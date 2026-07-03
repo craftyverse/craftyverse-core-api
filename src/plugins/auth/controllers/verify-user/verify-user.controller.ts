@@ -1,16 +1,15 @@
-import {
-  VerifyUserRequestSchema,
-  type VerifyUserReply,
-  type VerifyUserRequest,
-} from '@/plugins/auth/controllers/verify-user/verify-user.schema'
 import { getRequestServices } from '@/services'
+import { CoreTypes } from '@craftyverse/types'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import createHttpError from 'http-errors'
 
 export const VerifyUserSchema: RouteSchema = {
   description: 'Verify user otp',
   tags: ['auth'],
-  body: VerifyUserRequestSchema,
+  body: CoreTypes.auth.VerifyUserRequestSchema,
+  response: {
+    200: CoreTypes.auth.VerifyUserReplySchema,
+  },
 }
 
 export const VerifyUserRouteOptions = {
@@ -22,8 +21,8 @@ export const VerifyUserRouteOptions = {
 
 export const verifyUserController = async (
   request: FastifyRequest<{
-    Body: VerifyUserRequest
-    Reply: VerifyUserReply
+    Body: CoreTypes.auth.VerifyUserRequest
+    Reply: CoreTypes.auth.VerifyUserReply
   }>,
   reply: FastifyReply,
 ) => {
@@ -42,16 +41,9 @@ export const verifyUserController = async (
     otp,
   })
 
-  if (verifyOtpResponse.updates) {
-    await userService.updateByEmail(email, verifyOtpResponse.updates)
-  }
+  const user = verifyOtpResponse.updates
+    ? await userService.updateByEmail(email, verifyOtpResponse.updates)
+    : existingUser
 
-  return reply.send({
-    id: existingUser.id,
-    firstName: existingUser.firstName,
-    lastName: existingUser.lastName,
-    email: existingUser.email,
-    otpAttempts: verifyOtpResponse.updates?.otpAttempts,
-    verified: verifyOtpResponse.verified,
-  })
+  return reply.send(user)
 }
