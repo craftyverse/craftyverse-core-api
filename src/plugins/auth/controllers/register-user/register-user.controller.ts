@@ -51,7 +51,7 @@ export const registerUserController = async (
   }
 
   await userService.createUser(dbUser)
-  await authService.registerUser({
+  const response = await authService.registerUser({
     firstName: body.firstName,
     lastName: body.lastName,
     email,
@@ -64,6 +64,7 @@ export const registerUserController = async (
   })
 
   const updatedUser = await userService.updateByEmail(email, {
+    auth0UserId: response?.user_id || null,
     otpHash: returnedOtp?.otpHash ?? '',
     otpHashExpiration: returnedOtp?.otpHashExpiration ?? '',
     otpAttempts: returnedOtp?.otpAttempts ?? 0,

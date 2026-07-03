@@ -1,5 +1,5 @@
 import type { UserEntity } from '@/models/users.model'
-import { createOtpRecord } from '@/plugins/auth/utils/otp'
+import { createOtpRecord, hashOtp } from '@/plugins/auth/utils/otp'
 import type { EmailServiceType } from '@/plugins/email/service'
 import { OtpEmailTemplate } from '@/plugins/email/templates/OtpEmailTemplate/OtpEmailTemplate'
 import { createEmailTemplateRenderer } from '@/plugins/email/utils/render-email-template'
@@ -16,6 +16,10 @@ export type AuthServiceType = {
     password: string
   }) => Promise<Management.CreateUserResponseContent | undefined>
   sendVerificationEmail: (args: { email: string; firstName: string }) => Promise<Partial<UserEntity> | undefined>
+  verifyUser: (args: {
+    user: UserEntity
+    otp: string
+  }) => Promise<{ verified: boolean; updates?: Partial<UserEntity>; failedReason?: string }>
 }
 
 export const createAuthService = (
@@ -105,9 +109,89 @@ export const createAuthService = (
     }
   }
 
+  /**
+   * Verifies a user's submitted one-time code against the stored OTP hash.
+   *
+   * @param args - Verification details.
+   * @param args.user - User record containing the current verification state and OTP fields.
+   * @param args.otp - One-time code submitted by the user.
+   * @returns Verification result with fields that should be persisted to the user record.
+   * @throws Conflict when the user is already verified.
+   * @throws BadRequest when the user has no active OTP.
+   * @throws Gone when the stored OTP has expired.
+   * @throws TooManyRequests when the user has exceeded the maximum OTP attempts.
+   */
+  const verifyUser: AuthServiceType['verifyUser'] = async (args: {
+    user: UserEntity
+    otp: string
+  }): Promise<{ verified: boolean; updates?: Partial<UserEntity>; failedReason?: string }> => {
+    const userEmail = args.user.email
+    const currentTime = new Date()
+    // Step 1: if user,status === 'verified', throw error
+    if (args.user.status === 'verified') {
+      const message = `You are already verified`
+      logger.error({ user_email: userEmail }, message)
+      throw createError.Conflict(message)
+    }
+
+    // Step 2: user.otpHash is missing, throw error
+    if (!args.user.otpHash || !args.user.otpHashExpiration) {
+      const message = `Your one time code is missing`
+      logger.error({ user_email: userEmail }, message)
+      throw createError.BadRequest(message)
+    }
+    // Step 3: if user.otpHashExpiration has expired, throw error
+    if (new Date(args.user.otpHashExpiration) < currentTime) {
+      const message = 'your code has expired'
+      logger.error({ user_email: userEmail }, message)
+      throw createError.Gone(message)
+    }
+    // Step 4: if user.otpAttempts >= 5, throw error
+    if (args.user.otpAttempts >= 5) {
+      const message = 'You have exceeded the maximum number of attempts'
+      logger.error({ user_email: userEmail }, message)
+      throw createError.TooManyRequests(message)
+    }
+    // Step 5: hash submitted Otp and check with db record
+    const otpHash = hashOtp(args.otp)
+    // Step 6: if otp does not match: return return with {otpAttempts: user.otpattempts + 1}
+    if (otpHash !== args.user.otpHash) {
+      return {
+        verified: false,
+        failedReason: 'provided otp does not match the recorded otp',
+        updates: { otpAttempts: args.user.otpAttempts + 1 },
+      }
+    } else {
+      // Step 7: if otp matches: return updated fields
+      if (!args.user.auth0UserId) {
+        const message = 'Auth0 user ID is missing'
+        logger.error({ user_email: userEmail }, message)
+        throw createError.BadRequest(message)
+      }
+
+      await authClient.users.update(
+        args.user.auth0UserId,
+        {
+          email_verified: true,
+        },
+      )
+
+      return {
+        verified: true,
+        updates: {
+          status: 'verified',
+          otpHash: null,
+          otpHashExpiration: null,
+          otpAttempts: args.user.otpAttempts + 1,
+        },
+      }
+    }
+  }
+
   return {
     userExists,
     registerUser,
     sendVerificationEmail,
+    verifyUser,
   }
 }

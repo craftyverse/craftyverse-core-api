@@ -2,6 +2,8 @@ import type { ManagementClient } from 'auth0'
 import type { FastifyBaseLogger } from 'fastify'
 import { describe, expect, it, vi } from 'vitest'
 
+import type { UserEntity } from '@/models/users.model'
+import { hashOtp } from '@/plugins/auth/utils/otp'
 import type { EmailServiceType } from '@/plugins/email/service'
 import { createAuthService } from './auth.service'
 
@@ -9,29 +11,28 @@ describe('createAuthService', () => {
   const createSubject = () => {
     const authClient = {
       users: {
-        create: vi.fn(),
-        listUsersByEmail: vi.fn(),
+        create: async () => undefined,
+        listUsersByEmail: async () => [],
+        update: async () => undefined,
       },
     } as unknown as ManagementClient
 
     const logger = {
-      error: vi.fn(),
-      warn: vi.fn(),
+      error: () => undefined,
+      warn: () => undefined,
     } as unknown as FastifyBaseLogger
     const emailService = {
-      sendEmail: vi.fn(),
+      sendEmail: async () => undefined,
     } as unknown as EmailServiceType
 
     return {
-      authClient,
-      createUser: vi.mocked(authClient.users.create),
-      emailService,
-      error: vi.mocked(logger.error),
-      listUsersByEmail: vi.mocked(authClient.users.listUsersByEmail),
-      logger,
-      sendEmail: vi.mocked(emailService.sendEmail),
-      warn: vi.mocked(logger.warn),
+      createUser: vi.spyOn(authClient.users, 'create'),
+      error: vi.spyOn(logger, 'error'),
+      listUsersByEmail: vi.spyOn(authClient.users, 'listUsersByEmail'),
+      sendEmail: vi.spyOn(emailService, 'sendEmail'),
       service: createAuthService(authClient, logger, emailService),
+      updateUser: vi.spyOn(authClient.users, 'update'),
+      warn: vi.spyOn(logger, 'warn'),
     }
   }
 
@@ -163,6 +164,176 @@ describe('createAuthService', () => {
           user_email: 'person@example.com',
         },
         'Failed to send verification email',
+      )
+    })
+  })
+
+  describe('FUNCTION - verifyUser', () => {
+    const createUser = (overrides: Partial<UserEntity> = {}): UserEntity =>
+      ({
+        email: 'person@example.com',
+        firstName: 'Ada',
+        auth0UserId: 'auth0|123',
+        id: 'user-id',
+        lastName: 'Lovelace',
+        otpAttempts: 0,
+        otpHash: hashOtp('123456'),
+        otpHashExpiration: '2999-01-01T00:00:00.000Z',
+        status: 'unverified',
+        ...overrides,
+      }) as UserEntity
+
+    it('returns verified updates, clears OTP fields, and increments attempts when the submitted OTP matches', async () => {
+      const { error, service, updateUser } = createSubject()
+
+      await expect(
+        service.verifyUser({
+          otp: '123456',
+          user: createUser({ otpAttempts: 2 }),
+        }),
+      ).resolves.toEqual({
+        verified: true,
+        updates: {
+          status: 'verified',
+          otpHash: null,
+          otpHashExpiration: null,
+          otpAttempts: 3,
+        },
+      })
+      expect(updateUser).toHaveBeenCalledWith(
+        'auth0|123',
+        {
+          email_verified: true,
+        },
+      )
+      expect(error).not.toHaveBeenCalled()
+    })
+
+    it('returns failed verification updates and increments attempts when the submitted OTP does not match', async () => {
+      const { error, service, updateUser } = createSubject()
+
+      await expect(
+        service.verifyUser({
+          otp: '654321',
+          user: createUser({ otpAttempts: 2 }),
+        }),
+      ).resolves.toEqual({
+        verified: false,
+        failedReason: 'provided otp does not match the recorded otp',
+        updates: { otpAttempts: 3 },
+      })
+      expect(updateUser).not.toHaveBeenCalled()
+      expect(error).not.toHaveBeenCalled()
+    })
+
+    it('allows the final OTP attempt before the limit is reached', async () => {
+      const { error, service, updateUser } = createSubject()
+
+      await expect(
+        service.verifyUser({
+          otp: '654321',
+          user: createUser({ otpAttempts: 4 }),
+        }),
+      ).resolves.toEqual({
+        verified: false,
+        failedReason: 'provided otp does not match the recorded otp',
+        updates: { otpAttempts: 5 },
+      })
+      expect(updateUser).not.toHaveBeenCalled()
+      expect(error).not.toHaveBeenCalled()
+    })
+
+    it('throws a bad request error when a matching OTP user has no Auth0 user ID', async () => {
+      const { error, service, updateUser } = createSubject()
+
+      await expect(
+        service.verifyUser({
+          otp: '123456',
+          user: createUser({ auth0UserId: null }),
+        }),
+      ).rejects.toMatchObject({
+        message: 'Auth0 user ID is missing',
+        statusCode: 400,
+      })
+      expect(updateUser).not.toHaveBeenCalled()
+      expect(error).toHaveBeenCalledWith({ user_email: 'person@example.com' }, 'Auth0 user ID is missing')
+    })
+
+    it('throws a conflict error when the user is already verified', async () => {
+      const { error, service } = createSubject()
+
+      await expect(
+        service.verifyUser({
+          otp: '123456',
+          user: createUser({ status: 'verified' }),
+        }),
+      ).rejects.toMatchObject({
+        message: 'You are already verified',
+        statusCode: 409,
+      })
+      expect(error).toHaveBeenCalledWith({ user_email: 'person@example.com' }, 'You are already verified')
+    })
+
+    it('throws a bad request error when the user has no stored OTP hash', async () => {
+      const { error, service } = createSubject()
+
+      await expect(
+        service.verifyUser({
+          otp: '123456',
+          user: createUser({ otpHash: null }),
+        }),
+      ).rejects.toMatchObject({
+        message: 'Your one time code is missing',
+        statusCode: 400,
+      })
+      expect(error).toHaveBeenCalledWith({ user_email: 'person@example.com' }, 'Your one time code is missing')
+    })
+
+    it('throws a bad request error when the user has no stored OTP expiration', async () => {
+      const { error, service } = createSubject()
+
+      await expect(
+        service.verifyUser({
+          otp: '123456',
+          user: createUser({ otpHashExpiration: null }),
+        }),
+      ).rejects.toMatchObject({
+        message: 'Your one time code is missing',
+        statusCode: 400,
+      })
+      expect(error).toHaveBeenCalledWith({ user_email: 'person@example.com' }, 'Your one time code is missing')
+    })
+
+    it('throws a gone error when the stored OTP has expired', async () => {
+      const { error, service } = createSubject()
+
+      await expect(
+        service.verifyUser({
+          otp: '123456',
+          user: createUser({ otpHashExpiration: '2000-01-01T00:00:00.000Z' }),
+        }),
+      ).rejects.toMatchObject({
+        message: 'your code has expired',
+        statusCode: 410,
+      })
+      expect(error).toHaveBeenCalledWith({ user_email: 'person@example.com' }, 'your code has expired')
+    })
+
+    it('throws a too many requests error when the user has reached the OTP attempt limit', async () => {
+      const { error, service } = createSubject()
+
+      await expect(
+        service.verifyUser({
+          otp: '123456',
+          user: createUser({ otpAttempts: 5 }),
+        }),
+      ).rejects.toMatchObject({
+        message: 'You have exceeded the maximum number of attempts',
+        statusCode: 429,
+      })
+      expect(error).toHaveBeenCalledWith(
+        { user_email: 'person@example.com' },
+        'You have exceeded the maximum number of attempts',
       )
     })
   })
