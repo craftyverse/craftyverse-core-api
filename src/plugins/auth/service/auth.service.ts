@@ -1,9 +1,10 @@
+import { config } from '@/config/env'
 import type { UserEntity } from '@/models/users.model'
 import { createOtpRecord, hashOtp } from '@/plugins/auth/utils/otp'
 import type { EmailServiceType } from '@/plugins/email/service'
 import { OtpEmailTemplate } from '@/plugins/email/templates/OtpEmailTemplate/OtpEmailTemplate'
 import { createEmailTemplateRenderer } from '@/plugins/email/utils/render-email-template'
-import type { Management, ManagementClient } from 'auth0'
+import type { AuthenticationClient, Management, ManagementClient } from 'auth0'
 import type { FastifyBaseLogger } from 'fastify'
 import createError from 'http-errors'
 
@@ -20,10 +21,15 @@ export type AuthServiceType = {
     user: UserEntity
     otp: string
   }) => Promise<{ verified: boolean; updates?: Partial<UserEntity>; failedReason?: string }>
+  login: (args: {
+    email: string
+    password: string
+  }) => Promise<{ accessToken?: string; refreshToken?: string; tokenType?: string; idToken?: string }>
 }
 
 export const createAuthService = (
-  authClient: ManagementClient,
+  managementClient: ManagementClient,
+  authenticationClient: AuthenticationClient,
   logger: FastifyBaseLogger,
   emailService: EmailServiceType,
 ): AuthServiceType => {
@@ -35,7 +41,7 @@ export const createAuthService = (
    */
 
   const userExists = async (email: string): Promise<boolean> => {
-    const results = await authClient.users.listUsersByEmail({ email })
+    const results = await managementClient.users.listUsersByEmail({ email })
 
     if (!results || results.length == 0) {
       const message = 'User does not exist in Auth0'
@@ -58,7 +64,7 @@ export const createAuthService = (
   const registerUser: AuthServiceType['registerUser'] = async (
     params,
   ): Promise<Management.CreateUserResponseContent | undefined> => {
-    const response = await authClient.users.create({
+    const response = await managementClient.users.create({
       email: params.email,
       password: params.password,
       connection: 'Username-Password-Authentication',
@@ -169,7 +175,7 @@ export const createAuthService = (
         throw createError.BadRequest(message)
       }
 
-      await authClient.users.update(args.user.auth0UserId, {
+      await managementClient.users.update(args.user.auth0UserId, {
         email_verified: true,
       })
 
@@ -185,7 +191,32 @@ export const createAuthService = (
     }
   }
 
+  const login: AuthServiceType['login'] = async (args: { email: string; password: string }) => {
+    const response = await authenticationClient.oauth.passwordGrant({
+      username: args.email,
+      password: args.password,
+      audience: config.users.auth0.audience,
+      scope: `offline_access openid profile email`,
+    })
+
+    if (!response) {
+      throw createError.InternalServerError('We cannot log you in')
+    }
+
+    if ([401, 403].includes(response.status)) {
+      throw createError.Unauthorized('Invalid email and password')
+    }
+
+    return {
+      idToken: response.data.id_token || '',
+      accessToken: response.data.access_token,
+      refreshToken: response.data.refresh_token || '',
+      tokenType: response.data.token_type,
+    }
+  }
+
   return {
+    login,
     userExists,
     registerUser,
     sendVerificationEmail,

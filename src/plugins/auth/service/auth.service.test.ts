@@ -1,4 +1,5 @@
-import type { ManagementClient } from 'auth0'
+import { config } from '@/config/env'
+import type { AuthenticationClient, ManagementClient } from 'auth0'
 import type { FastifyBaseLogger } from 'fastify'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -16,6 +17,11 @@ describe('createAuthService', () => {
         update: async () => undefined,
       },
     } as unknown as ManagementClient
+    const authenticationClient = {
+      oauth: {
+        passwordGrant: async () => undefined,
+      },
+    } as unknown as AuthenticationClient
 
     const logger = {
       error: () => undefined,
@@ -29,12 +35,113 @@ describe('createAuthService', () => {
       createUser: vi.spyOn(authClient.users, 'create'),
       error: vi.spyOn(logger, 'error'),
       listUsersByEmail: vi.spyOn(authClient.users, 'listUsersByEmail'),
+      passwordGrant: vi.spyOn(authenticationClient.oauth, 'passwordGrant'),
       sendEmail: vi.spyOn(emailService, 'sendEmail'),
-      service: createAuthService(authClient, logger, emailService),
+      service: createAuthService(authClient, authenticationClient, logger, emailService),
       updateUser: vi.spyOn(authClient.users, 'update'),
       warn: vi.spyOn(logger, 'warn'),
     }
   }
+
+  describe('FUNCTION - login', () => {
+    it('requests tokens using the password grant and returns the Auth0 token data', async () => {
+      const { passwordGrant, service } = createSubject()
+      passwordGrant.mockResolvedValue({
+        data: {
+          access_token: 'access-token',
+          id_token: 'id-token',
+          refresh_token: 'refresh-token',
+          token_type: 'Bearer',
+        },
+        status: 200,
+      } as never)
+
+      await expect(
+        service.login({
+          email: 'person@example.com',
+          password: 'correct-horse-battery-staple',
+        }),
+      ).resolves.toEqual({
+        accessToken: 'access-token',
+        idToken: 'id-token',
+        refreshToken: 'refresh-token',
+        tokenType: 'Bearer',
+      })
+
+      expect(passwordGrant).toHaveBeenCalledWith({
+        audience: config.users.auth0.audience,
+        password: 'correct-horse-battery-staple',
+        scope: 'offline_access openid profile email',
+        username: 'person@example.com',
+      })
+    })
+
+    it('uses empty strings when Auth0 omits the optional ID and refresh tokens', async () => {
+      const { passwordGrant, service } = createSubject()
+      passwordGrant.mockResolvedValue({
+        data: {
+          access_token: 'access-token',
+          token_type: 'Bearer',
+        },
+        status: 200,
+      } as never)
+
+      await expect(
+        service.login({
+          email: 'person@example.com',
+          password: 'correct-horse-battery-staple',
+        }),
+      ).resolves.toEqual({
+        accessToken: 'access-token',
+        idToken: '',
+        refreshToken: '',
+        tokenType: 'Bearer',
+      })
+    })
+
+    it('throws an internal server error when Auth0 returns no response', async () => {
+      const { passwordGrant, service } = createSubject()
+      passwordGrant.mockResolvedValue(undefined as never)
+
+      await expect(
+        service.login({
+          email: 'person@example.com',
+          password: 'correct-horse-battery-staple',
+        }),
+      ).rejects.toMatchObject({
+        message: 'We cannot log you in',
+        statusCode: 500,
+      })
+    })
+
+    it.each([401, 403])('throws unauthorized when Auth0 responds with status %s', async (status) => {
+      const { passwordGrant, service } = createSubject()
+      passwordGrant.mockResolvedValue({ data: {}, status } as never)
+
+      await expect(
+        service.login({
+          email: 'person@example.com',
+          password: 'incorrect-password',
+        }),
+      ).rejects.toMatchObject({
+        message: 'Invalid email and password',
+        statusCode: 401,
+      })
+    })
+
+    it('preserves errors rejected by the Auth0 SDK', async () => {
+      const { passwordGrant, service } = createSubject()
+      const authError = new Error("Grant type 'password' not allowed for the client.")
+      passwordGrant.mockRejectedValue(authError)
+
+      await expect(
+        service.login({
+          email: 'person@example.com',
+          password: 'correct-horse-battery-staple',
+        }),
+      ).rejects.toBe(authError)
+    })
+  })
 
   describe('FUNCTION - userExists', () => {
     it('returns true when Auth0 finds a user by email', async () => {

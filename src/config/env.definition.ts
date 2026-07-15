@@ -77,6 +77,7 @@ export const defineConfig = (configEnvRaw: string): ConfigType => {
         domain: requireEnv('AUTH0_DOMAIN'),
         clientId: requireEnv('AUTH0_CLIENT_ID'),
         clientSecret: requireEnv('AUTH0_CLIENT_SECRET'),
+        audience: requireEnv('AUTH0_AUDIENCE'),
       },
     },
     services: {

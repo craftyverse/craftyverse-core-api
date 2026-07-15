@@ -71,5 +71,7 @@ export const registerUserController = async (
     otpLastSentAt: currentTime.toISOString(),
   })
 
+  // TODO: Enhancement: Trigger a event for user registration
+
   return reply.send(updatedUser)
 }

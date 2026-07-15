@@ -23,6 +23,7 @@ export const ConfigSchema = Type.Object({
       domain: Type.String({ minLength: 1 }),
       clientId: Type.String({ minLength: 1 }),
       clientSecret: Type.String({ minLength: 1 }),
+      audience: Type.String({ minLength: 1 }),
     }),
   }),
   services: Type.Object({
