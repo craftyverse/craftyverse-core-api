@@ -3,7 +3,7 @@ import type { UserEntity } from '@/models/users.model'
 import { createAuthService } from '@/plugins/auth/service/auth.service'
 import { hashOtp } from '@/plugins/auth/utils/otp'
 import type { EmailServiceType } from '@/plugins/email/service'
-import type { ManagementClient } from 'auth0'
+import type { AuthenticationClient, ManagementClient } from 'auth0'
 import { describe, expect, it, vi } from 'vitest'
 
 const createBody = (email: string, otp = '123456') => ({
@@ -38,8 +38,13 @@ const useAuthService = () => {
   const emailService = {
     sendEmail: vi.fn(),
   } as unknown as EmailServiceType
+  const authenticationClient = {
+    oauth: {
+      passwordGrant: vi.fn(),
+    },
+  } as unknown as AuthenticationClient
 
-  globalThis.app.services.auth = (logger) => createAuthService(authClient, logger, emailService)
+  globalThis.app.services.auth = (logger) => createAuthService(authClient, authenticationClient, logger, emailService)
 
   return { updateUser }
 }
@@ -60,21 +65,7 @@ describe('verifyUserController', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.json()).toMatchObject({
-      auth0UserId: 'auth0|123',
-      deletedAt: null,
-      email,
-      firstName: 'Ada',
-      id: user.id,
-      lastName: 'Lovelace',
-      otpAttempts: 2,
-      otpHash: null,
-      otpHashExpiration: null,
-      otpLastSentAt: null,
-      status: 'verified',
-    })
-    expect(response.json().createdAt).toEqual(expect.any(String))
-    expect(response.json().updatedAt).toEqual(expect.any(String))
+    expect(response.json()).toEqual({ status: 'verified' })
     expect(updateUser).toHaveBeenCalledWith('auth0|123', {
       email_verified: true,
     })
@@ -110,21 +101,7 @@ describe('verifyUserController', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.json()).toMatchObject({
-      auth0UserId: 'auth0|123',
-      deletedAt: null,
-      email,
-      firstName: 'Ada',
-      id: user.id,
-      lastName: 'Lovelace',
-      otpAttempts: 2,
-      otpHash: hashOtp('123456'),
-      otpHashExpiration: '2999-01-01T00:00:00.000Z',
-      otpLastSentAt: null,
-      status: 'unverified',
-    })
-    expect(response.json().createdAt).toEqual(expect.any(String))
-    expect(response.json().updatedAt).toEqual(expect.any(String))
+    expect(response.json()).toEqual({ status: 'unverified' })
     expect(updateUser).not.toHaveBeenCalled()
 
     const persistedUser = await userRepository.findOneOrFail({

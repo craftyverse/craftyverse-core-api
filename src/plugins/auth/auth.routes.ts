@@ -1,3 +1,4 @@
+import { loginController, LoginRouteOptions } from '@/plugins/auth/controllers/login/login.controller'
 import {
   registerUserController,
   RegisterUserRouteOptions,
@@ -21,6 +22,9 @@ export const authRoutes = (fastify: FastifyInstance) => {
 
   /* verify user **/
   fastify.post('/verify-user', VerifyUserRouteOptions, verifyUserController)
+
+  /* login */
+  fastify.post('/login', LoginRouteOptions, loginController)
 }
 
 export default async function (fastify: FastifyInstance) {
