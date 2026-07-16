@@ -4,6 +4,7 @@ import { defineConfig } from './env.definition'
 
 const stubRequiredEnv = (overrides: Partial<NodeJS.ProcessEnv> = {}) => {
   const env = {
+    AUTH0_AUDIENCE: 'https://api.craftyverse.test',
     AUTH0_CLIENT_ID: 'test-client-id',
     AUTH0_CLIENT_SECRET: 'test-client-secret',
     AUTH0_DOMAIN: 'test.auth0.local',
