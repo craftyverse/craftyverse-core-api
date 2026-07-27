@@ -69,6 +69,7 @@ export const registerUserController = async (
     otpHashExpiration: returnedOtp?.otpHashExpiration ?? '',
     otpAttempts: returnedOtp?.otpAttempts ?? 0,
     otpLastSentAt: currentTime.toISOString(),
+    role: body.role,
   })
 
   // TODO: Enhancement: Trigger a event for user registration

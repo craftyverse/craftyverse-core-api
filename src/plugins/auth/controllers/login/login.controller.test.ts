@@ -14,6 +14,7 @@ const createUser = () =>
       email: validBody.email,
       firstName: 'Ada',
       lastName: 'Lovelace',
+      role: 'student',
       status: 'verified',
     }),
   )
@@ -53,6 +54,7 @@ describe('loginController', () => {
         otpHash: null,
         otpHashExpiration: null,
         otpLastSentAt: null,
+        role: 'student',
         status: 'verified',
       },
     })

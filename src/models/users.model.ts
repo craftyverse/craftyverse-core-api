@@ -32,4 +32,7 @@ export class UserEntity extends TimestampEntity {
 
   @Column({ name: 'otp_last_sent_at', type: 'timestamp', nullable: true })
   otpLastSentAt?: string | null
+
+  @Column({ name: 'role', type: 'varchar', nullable: true })
+  role?: string | null
 }
