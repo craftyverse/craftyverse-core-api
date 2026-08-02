@@ -1,4 +1,4 @@
-import type { FastifyBaseLogger } from 'fastify'
+import Fastify from 'fastify'
 import type { NodemailerMock } from 'nodemailer-mock'
 import { getMockFor } from 'nodemailer-mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,14 +8,13 @@ import { createEmailService } from './email.service'
 let nodemailerMock: NodemailerMock
 
 const createSubject = () => {
-  const logger = {
-    error: vi.fn(),
-    info: vi.fn(),
-  } as unknown as FastifyBaseLogger
+  const logger = Fastify({ logger: false }).log
+  const error = vi.spyOn(logger, 'error')
+  const info = vi.spyOn(logger, 'info')
 
   return {
-    error: vi.mocked(logger.error),
-    info: vi.mocked(logger.info),
+    error,
+    info,
     logger,
     service: createEmailService(logger, nodemailerMock),
   }

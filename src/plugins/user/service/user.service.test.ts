@@ -1,4 +1,4 @@
-import type { FastifyBaseLogger } from 'fastify'
+import Fastify, { type FastifyBaseLogger } from 'fastify'
 import type { DataSource, Repository } from 'typeorm'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -15,10 +15,7 @@ const truncateUsers = async () => {
 }
 
 const createSubject = () => {
-  const logger = {
-    error: () => undefined,
-    warn: () => undefined,
-  } as unknown as FastifyBaseLogger
+  const logger = Fastify({ logger: false }).log
 
   return {
     error: vi.spyOn(logger, 'error'),

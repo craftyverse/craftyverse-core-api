@@ -1,6 +1,6 @@
 import { config } from '@/config/env'
-import type { AuthenticationClient, ManagementClient } from 'auth0'
-import type { FastifyBaseLogger } from 'fastify'
+import { AuthenticationClient, ManagementClient } from 'auth0'
+import Fastify from 'fastify'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { UserEntity } from '@/models/users.model'
@@ -10,35 +10,29 @@ import { createAuthService } from './auth.service'
 
 describe('createAuthService', () => {
   const createSubject = () => {
-    const authClient = {
-      users: {
-        create: async () => undefined,
-        listUsersByEmail: async () => [],
-        update: async () => undefined,
-      },
-    } as unknown as ManagementClient
-    const authenticationClient = {
-      oauth: {
-        passwordGrant: async () => undefined,
-      },
-    } as unknown as AuthenticationClient
-
-    const logger = {
-      error: () => undefined,
-      warn: () => undefined,
-    } as unknown as FastifyBaseLogger
+    const authClient = new ManagementClient({
+      domain: 'test.auth0.local',
+      token: 'test-management-token',
+    })
+    const authenticationClient = new AuthenticationClient({
+      domain: 'test.auth0.local',
+      clientId: 'test-client-id',
+      clientSecret: 'test-client-secret',
+    })
+    const logger = Fastify({ logger: false }).log
+    const sendEmail = vi.fn<EmailServiceType['sendEmail']>()
     const emailService = {
-      sendEmail: async () => undefined,
-    } as unknown as EmailServiceType
+      sendEmail,
+    } satisfies EmailServiceType
 
     return {
       createUser: vi.spyOn(authClient.users, 'create'),
       error: vi.spyOn(logger, 'error'),
       listUsersByEmail: vi.spyOn(authClient.users, 'listUsersByEmail'),
       passwordGrant: vi.spyOn(authenticationClient.oauth, 'passwordGrant'),
-      sendEmail: vi.spyOn(emailService, 'sendEmail'),
+      sendEmail,
       service: createAuthService(authClient, authenticationClient, logger, emailService),
-      updateUser: vi.spyOn(authClient.users, 'update'),
+      updateUser: vi.spyOn(authClient.users, 'update').mockResolvedValue(undefined as never),
       warn: vi.spyOn(logger, 'warn'),
     }
   }

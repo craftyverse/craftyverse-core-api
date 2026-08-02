@@ -3,7 +3,7 @@ import type { UserEntity } from '@/models/users.model'
 import { createAuthService } from '@/plugins/auth/service/auth.service'
 import { hashOtp } from '@/plugins/auth/utils/otp'
 import type { EmailServiceType } from '@/plugins/email/service'
-import type { AuthenticationClient, ManagementClient } from 'auth0'
+import { AuthenticationClient, ManagementClient } from 'auth0'
 import { describe, expect, it, vi } from 'vitest'
 
 const createBody = (email: string, otp = '123456') => ({
@@ -27,22 +27,20 @@ const createUser = async (email: string, overrides: Partial<UserEntity> = {}) =>
   )
 
 const useAuthService = () => {
-  const updateUser = vi.fn(async () => undefined)
-  const authClient = {
-    users: {
-      create: vi.fn(),
-      listUsersByEmail: vi.fn(),
-      update: updateUser,
-    },
-  } as unknown as ManagementClient
+  const authClient = new ManagementClient({
+    domain: 'test.auth0.local',
+    token: 'test-management-token',
+  })
+  const updateUser = vi.spyOn(authClient.users, 'update').mockResolvedValue(undefined as never)
+  const sendEmail = vi.fn<EmailServiceType['sendEmail']>()
   const emailService = {
-    sendEmail: vi.fn(),
-  } as unknown as EmailServiceType
-  const authenticationClient = {
-    oauth: {
-      passwordGrant: vi.fn(),
-    },
-  } as unknown as AuthenticationClient
+    sendEmail,
+  } satisfies EmailServiceType
+  const authenticationClient = new AuthenticationClient({
+    domain: 'test.auth0.local',
+    clientId: 'test-client-id',
+    clientSecret: 'test-client-secret',
+  })
 
   globalThis.app.services.auth = (logger) => createAuthService(authClient, authenticationClient, logger, emailService)
 
