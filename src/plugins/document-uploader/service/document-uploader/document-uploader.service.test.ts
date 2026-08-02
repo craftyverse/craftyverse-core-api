@@ -2,17 +2,10 @@ import { config } from '@/config/env'
 import type { SqsServiceType } from '@/infrastructure/sqs'
 import type { S3ServiceType } from '@/plugins/document-uploader/service/s3'
 import Fastify from 'fastify'
-import { randomUUID } from 'node:crypto'
 import { Readable } from 'node:stream'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { createDocumentUploaderService } from './document-uploader.service'
-
-vi.mock('node:crypto', () => ({
-  randomUUID: vi.fn(),
-}))
-
-const randomUUIDMock = vi.mocked(randomUUID)
 
 const createSubject = () => {
   const uploadObject = vi.fn<S3ServiceType['uploadObject']>()
@@ -45,10 +38,6 @@ const createSubject = () => {
 }
 
 describe('createDocumentUploaderService', () => {
-  beforeEach(() => {
-    randomUUIDMock.mockReturnValue('11111111-1111-4111-8111-111111111111')
-  })
-
   describe('FUNCTION - uploadDocument', () => {
     it('uploads the document, schedules processing, and returns its identifiers', async () => {
       const { sendSqsMessage, service, uploadObject } = createSubject()
@@ -63,13 +52,13 @@ describe('createDocumentUploaderService', () => {
           contentType: 'application/pdf',
         }),
       ).resolves.toEqual({
-        objectKey: 'documents/user-123/projects/design.pdf',
+        objectKey: 'documents/user-123/projects/2026/design.pdf',
         messageId: 'message-123',
       })
 
       expect(uploadObject).toHaveBeenCalledWith({
         bucketName: config.services.aws.s3.knowledgeBase.bucketName,
-        key: 'documents/user-123/projects/design.pdf',
+        key: 'documents/user-123/projects/2026/design.pdf',
         body,
         contentType: 'application/pdf',
       })
@@ -80,8 +69,7 @@ describe('createDocumentUploaderService', () => {
           eventType: 'document.uploaded',
           object: {
             bucketName: config.services.aws.s3.knowledgeBase.bucketName,
-            key: 'documents/user-123/projects/design.pdf',
-            documentId: '11111111-1111-4111-8111-111111111111',
+            key: 'documents/user-123/projects/2026/design.pdf',
             versionId: 'version-123',
             eTag: 'etag-123',
           },
