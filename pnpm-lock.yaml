@@ -21,8 +21,8 @@ importers:
         specifier: ^3.1098.0
         version: 3.1098.0(@aws-sdk/client-s3@3.1097.0)
       '@craftyverse/types':
-        specifier: ^0.1.22
-        version: 0.1.22
+        specifier: ^0.1.23
+        version: 0.1.23
       '@fastify/autoload':
         specifier: ^6.3.1
         version: 6.3.1
@@ -293,8 +293,8 @@ packages:
     resolution: {integrity: sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA==}
     engines: {node: '>=18'}
 
-  '@craftyverse/types@0.1.22':
-    resolution: {integrity: sha512-/EExWGhSrgA3Tq4gcjSbJ7fcYgc6w1LdJkJz8a+zV/mBoRWChITWoVdrms61RnDHJnyWED3zol3nqnYS6qRcLw==}
+  '@craftyverse/types@0.1.23':
+    resolution: {integrity: sha512-+/cYOA0Ll206//GuirOgy0jT9Pa6YFVuy3L//V9JQAI+3zZztbUOX/PC3EvSg5ZH19kLI3F+sK5xmVAeL2MSDA==}
 
   '@emnapi/core@1.11.1':
     resolution: {integrity: sha512-RSvbQmHzdKzNsLYa/wHrbc3KN4sYLKAdPZxqiM2HATqv/SBk2/ENSHpvXGaLOMcsAyz0poEGqkmmKYG3OWiJEQ==}
@@ -2313,7 +2313,7 @@ snapshots:
 
   '@bcoe/v8-coverage@1.0.2': {}
 
-  '@craftyverse/types@0.1.22':
+  '@craftyverse/types@0.1.23':
     dependencies:
       '@sinclair/typebox': 0.34.49
 

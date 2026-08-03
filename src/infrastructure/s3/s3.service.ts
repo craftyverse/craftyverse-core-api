@@ -1,8 +1,20 @@
-import { S3ServiceException, type CompleteMultipartUploadCommandOutput, type S3Client } from '@aws-sdk/client-s3'
+import {
+  ListObjectsV2Command,
+  S3ServiceException,
+  type CompleteMultipartUploadCommandOutput,
+  type S3Client,
+} from '@aws-sdk/client-s3'
 import { Upload } from '@aws-sdk/lib-storage'
 import type { FastifyBaseLogger } from 'fastify'
 import createHttpError from 'http-errors'
 import type { Readable } from 'node:stream'
+
+export type S3ListedObject = {
+  objectKey: string
+  size: number
+  lastModified?: Date
+  eTag?: string
+}
 
 /**
  * Operations used to persist documents in S3-compatible object storage.
@@ -25,6 +37,13 @@ export type S3ServiceType = {
     body: Readable
     contentType: string
   }) => Promise<CompleteMultipartUploadCommandOutput>
+
+  listObjects: (params: {
+    bucketName: string
+    userId?: string
+    prefix?: string
+    delimiter?: string
+  }) => Promise<S3ListedObject[]>
 }
 
 /**
@@ -86,7 +105,33 @@ export const createS3Service = (s3Client: S3Client, logger: FastifyBaseLogger): 
     return response
   }
 
+  const listObjects: S3ServiceType['listObjects'] = async ({ bucketName, userId, prefix, delimiter }) => {
+    const command = new ListObjectsV2Command({
+      Bucket: bucketName,
+      Prefix: userId ? `documents/${userId}/` : prefix,
+      Delimiter: delimiter,
+    })
+
+    const response = await executeS3Command(() => s3Client.send(command))
+
+    return (response.Contents ?? []).flatMap((object) => {
+      if (!object.Key) {
+        return []
+      }
+
+      return [
+        {
+          objectKey: object.Key,
+          size: object.Size ?? 0,
+          ...(object.LastModified && { lastModified: object.LastModified }),
+          ...(object.ETag && { eTag: object.ETag }),
+        },
+      ]
+    })
+  }
+
   return {
     uploadObject,
+    listObjects,
   }
 }
