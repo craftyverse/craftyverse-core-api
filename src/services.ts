@@ -1,10 +1,10 @@
+import { buildS3Service, type S3ServiceType } from '@/infrastructure/s3'
 import { buildSqsService, type SqsServiceType } from '@/infrastructure/sqs'
 import { buildAuthService, type AuthServiceType } from '@/plugins/auth/service'
 import {
   buildDocumentUploaderService,
   type DocumentUploaderServiceType,
 } from '@/plugins/document-uploader/service/document-uploader'
-import { buildS3Service, type S3ServiceType } from '@/plugins/document-uploader/service/s3'
 import { buildEmailService, type EmailServiceType } from '@/plugins/email/service'
 import { buildUserService, type UserServiceType } from '@/plugins/user/service'
 import type { FastifyBaseLogger, FastifyInstance, FastifyRequest } from 'fastify'

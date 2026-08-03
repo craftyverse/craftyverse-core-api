@@ -1,5 +1,5 @@
 import { config } from '@/config/env'
-import { createS3Service } from '@/plugins/document-uploader/service/s3/s3.service'
+import { createS3Service } from '@/infrastructure/s3/s3.service'
 import { S3Client } from '@aws-sdk/client-s3'
 import type { FastifyBaseLogger } from 'fastify'
 
@@ -25,4 +25,4 @@ export const buildS3Client = () =>
  */
 export const buildS3Service = (logger: FastifyBaseLogger) => createS3Service(buildS3Client(), logger)
 
-export type { S3ServiceType } from '@/plugins/document-uploader/service/s3/s3.service'
+export type { S3ListedObject, S3ServiceType } from '@/infrastructure/s3/s3.service'

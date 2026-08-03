@@ -1,4 +1,4 @@
-import { S3Client, S3ServiceException } from '@aws-sdk/client-s3'
+import { ListObjectsV2Command, S3Client, S3ServiceException } from '@aws-sdk/client-s3'
 import { Upload } from '@aws-sdk/lib-storage'
 import Fastify from 'fastify'
 import { Readable } from 'node:stream'
@@ -138,6 +138,80 @@ describe('createS3Service', () => {
       })
 
       expect(error).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('FUNCTION - listObjects', () => {
+    it('lists objects belonging to the requested user', async () => {
+      const { s3Client, service } = createSubject()
+      const response = {
+        $metadata: {},
+        Contents: [
+          {
+            Key: 'documents/user-123/projects/design.pdf',
+            ETag: 'etag-123',
+            LastModified: new Date('2026-08-03T01:02:03.000Z'),
+            Size: 1024,
+          },
+          { Key: 'documents/user-123/empty.txt' },
+          {},
+        ],
+      }
+      const send = vi.spyOn(s3Client, 'send').mockResolvedValue(response as never)
+
+      await expect(
+        service.listObjects({
+          bucketName: 'knowledge-base',
+          userId: 'user-123',
+        }),
+      ).resolves.toEqual([
+        {
+          objectKey: 'documents/user-123/projects/design.pdf',
+          eTag: 'etag-123',
+          lastModified: new Date('2026-08-03T01:02:03.000Z'),
+          size: 1024,
+        },
+        {
+          objectKey: 'documents/user-123/empty.txt',
+          size: 0,
+        },
+      ])
+
+      expect(send).toHaveBeenCalledOnce()
+      expect(send).toHaveBeenCalledWith(expect.any(ListObjectsV2Command))
+
+      const command = send.mock.calls[0]?.[0]
+      expect(command).toBeInstanceOf(ListObjectsV2Command)
+      expect((command as ListObjectsV2Command).input).toEqual({
+        Bucket: 'knowledge-base',
+        Prefix: 'documents/user-123/',
+        Delimiter: undefined,
+      })
+    })
+
+    it('passes an explicit prefix and delimiter to S3', async () => {
+      const { s3Client, service } = createSubject()
+      const response = {
+        $metadata: {},
+        CommonPrefixes: [{ Prefix: 'documents/user-123/projects/' }],
+      }
+      const send = vi.spyOn(s3Client, 'send').mockResolvedValue(response as never)
+
+      await expect(
+        service.listObjects({
+          bucketName: 'knowledge-base',
+          prefix: 'documents/user-123/',
+          delimiter: '/',
+        }),
+      ).resolves.toEqual([])
+
+      const command = send.mock.calls[0]?.[0]
+      expect(command).toBeInstanceOf(ListObjectsV2Command)
+      expect((command as ListObjectsV2Command).input).toEqual({
+        Bucket: 'knowledge-base',
+        Prefix: 'documents/user-123/',
+        Delimiter: '/',
+      })
     })
   })
 })
