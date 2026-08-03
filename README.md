@@ -7,7 +7,7 @@ This is the backbone APIs that power all of the systems in Craftyverse ecosystem
 Environment variables are loaded from `.env.<NODE_CONFIG_ENV>` first, then `.env`.
 Real shell environment variables take precedence over values from dotenv files.
 
-For local development, `pnpm run dev` sets `NODE_CONFIG_ENV=local`, so the app
+For local development, `pnpm run dev:local` sets `NODE_CONFIG_ENV=local`, so the app
 loads `.env.local`.
 
 Example files:
