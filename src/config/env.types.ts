@@ -3,6 +3,7 @@ import { type Static, Type } from '@sinclair/typebox'
 export const ConfigSchema = Type.Object({
   general: Type.Object({
     port: Type.Integer({ minimum: 1, maximum: 65535 }),
+    maxFileUploadSize: Type.Integer(),
   }),
   env: Type.Object({
     name: Type.Union([
@@ -35,6 +36,20 @@ export const ConfigSchema = Type.Object({
       password: Type.String(),
       from: Type.String(),
       name: Type.String(),
+    }),
+    aws: Type.Object({
+      region: Type.String(),
+      accessKeyId: Type.String(),
+      secretKeyId: Type.String(),
+      s3: Type.Object({
+        endpoint: Type.String(),
+        knowledgeBase: Type.Object({
+          bucketName: Type.String(),
+        }),
+      }),
+      sqs: Type.Object({
+        documentQueueUrl: Type.String(),
+      }),
     }),
   }),
 })

@@ -5,6 +5,7 @@ import { decorateServices, type ServiceOverrides } from '@/services'
 import AutoLoad from '@fastify/autoload'
 import fastifyCookie from '@fastify/cookie'
 import cors from '@fastify/cors'
+import fastifyMultipart from '@fastify/multipart'
 import fastify, { type FastifyServerOptions } from 'fastify'
 import { fileURLToPath } from 'node:url'
 import { join } from 'path'
@@ -45,6 +46,14 @@ export const createApp = async (options: CreateAppOptions = {}) => {
   app.register(accessTokenRouteLogging, {
     serviceToken: config.security.serviceToken,
   })
+
+  app.register(fastifyMultipart, {
+    limits: {
+      files: 1,
+      fileSize: config.general.maxFileUploadSize,
+    },
+  })
+
   decorateServices(app, serviceOverrides)
 
   if (connectDatabase) {

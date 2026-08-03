@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, vi, type Mocked } f
 import type { createApp } from '@/app'
 import { AppDataSource } from '@/db/data-source'
 import type { AuthServiceType } from '@/plugins/auth/service/auth.service'
+import type { DocumentUploaderServiceType } from '@/plugins/document-uploader/service/document-uploader'
 
 type CreateApp = typeof createApp
 type TestApp = Awaited<ReturnType<CreateApp>>
@@ -12,6 +13,7 @@ const requiresTestApp = () => expect.getState().testPath?.includes('/controllers
 declare global {
   var app: TestApp
   var authService: Mocked<AuthServiceType>
+  var documentUploaderService: Mocked<DocumentUploaderServiceType>
 }
 
 /**
@@ -95,11 +97,13 @@ beforeEach(async () => {
   const [{ createApp }, { buildUserService }] = await Promise.all([import('@/app'), import('@/plugins/user/service')])
 
   globalThis.authService = createMockService<AuthServiceType>('authService')
+  globalThis.documentUploaderService = createMockService<DocumentUploaderServiceType>('documentUploaderService')
   globalThis.app = await createApp({
     connectDatabase: false,
     logger: false,
     services: {
       auth: () => globalThis.authService,
+      document: () => globalThis.documentUploaderService,
       user: buildUserService,
     },
   })

@@ -1,0 +1,92 @@
+import { S3ServiceException, type CompleteMultipartUploadCommandOutput, type S3Client } from '@aws-sdk/client-s3'
+import { Upload } from '@aws-sdk/lib-storage'
+import type { FastifyBaseLogger } from 'fastify'
+import createHttpError from 'http-errors'
+import type { Readable } from 'node:stream'
+
+/**
+ * Operations used to persist documents in S3-compatible object storage.
+ */
+export type S3ServiceType = {
+  /**
+   * Uploads a document stream to an S3-compatible bucket.
+   *
+   * @param params - Storage destination and document stream.
+   * @param params.bucketName - Name of the destination bucket.
+   * @param params.key - Object key to assign to the uploaded document.
+   * @param params.body - Document stream to upload.
+   * @param params.contentType - MIME type to store with the document.
+   * @returns The uploaded object's version ID when bucket versioning supplies one.
+   * @throws When the upload is unsuccessful.
+   */
+  uploadObject: (params: {
+    bucketName: string
+    key: string
+    body: Readable
+    contentType: string
+  }) => Promise<CompleteMultipartUploadCommandOutput>
+}
+
+/**
+ * Creates a document storage service backed by the supplied S3 client.
+ *
+ * Supplying the client separately keeps provider configuration outside the
+ * service and allows callers to substitute an S3-compatible implementation.
+ *
+ * @param s3Client - Client used to send S3 commands.
+ * @param logger - Logger used to record storage failures.
+ * @returns A service for uploading local documents to object storage.
+ */
+export const createS3Service = (s3Client: S3Client, logger: FastifyBaseLogger): S3ServiceType => {
+  /**
+   * Executes an S3 operation and records recognised provider failures.
+   *
+   * @param command - Deferred S3 operation to execute.
+   * @returns The successful operation response.
+   * @throws BadGateway when the command fails outside the S3 provider.
+   */
+  const executeS3Command = async <S3Response>(command: () => Promise<S3Response>): Promise<S3Response> => {
+    try {
+      return await command()
+    } catch (error) {
+      if (error instanceof S3ServiceException && error.name === 'EntityTooLarge') {
+        const message = 'Error from S3: The file was too large'
+        logger.error({ message })
+      } else if (error instanceof S3ServiceException) {
+        const message = 'Error uploading file'
+        logger.error({ message })
+      } else {
+        throw createHttpError.BadGateway('S3 not available')
+      }
+
+      throw error
+    }
+  }
+
+  /**
+   * Streams a local document to S3 using a managed multipart upload.
+   */
+  const uploadObject: S3ServiceType['uploadObject'] = async ({ bucketName, key, body, contentType }) => {
+    const chunkSize = 10 * 1024 * 1024 // 10mb chunks
+    const upload = new Upload({
+      client: s3Client,
+      params: {
+        Bucket: bucketName,
+        Key: key,
+        Body: body,
+        ContentType: contentType,
+      },
+      partSize: chunkSize,
+      queueSize: 4,
+      leavePartsOnError: false,
+    })
+
+    const response = await executeS3Command(() => upload.done())
+
+    return response
+  }
+
+  return {
+    uploadObject,
+  }
+}

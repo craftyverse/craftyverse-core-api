@@ -54,14 +54,16 @@ const requireEnv = (key: string): string => {
  *
  * @param configEnvRaw - Raw config environment name to validate.
  * @returns The typed application configuration object.
- * @throws When the environment name, port, or required Auth0 variables are invalid.
+ * @throws When the environment name, port, or any required environment variable is invalid.
  */
 export const defineConfig = (configEnvRaw: string): ConfigType => {
   const configEnvName = parseConfigEnvName(configEnvRaw)
+  const maxFileUploadSize = 150 * 1024 * 1024 // 150MB
 
   return {
     general: {
       port: parsePort(process.env.PORT),
+      maxFileUploadSize,
     },
     env: {
       name: configEnvName,
@@ -89,6 +91,20 @@ export const defineConfig = (configEnvRaw: string): ConfigType => {
         secure: configEnvName === 'local' || configEnvName === 'test' ? false : true,
         from: requireEnv('SMTP_FROM'),
         name: requireEnv('SMTP_NAME'),
+      },
+      aws: {
+        accessKeyId: requireEnv('AWS_ACCESS_KEY_ID'),
+        secretKeyId: requireEnv('AWS_SECRET_ACCESS_KEY'),
+        region: requireEnv('AWS_REGION'),
+        s3: {
+          endpoint: requireEnv('AWS_ENDPOINT'),
+          knowledgeBase: {
+            bucketName: requireEnv('AWS_KNOWLEDGE_BASE_BUCKET'),
+          },
+        },
+        sqs: {
+          documentQueueUrl: requireEnv('AWS_DOCUMENT_QUEUE'),
+        },
       },
     },
   }
