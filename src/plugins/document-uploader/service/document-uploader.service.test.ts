@@ -7,9 +7,11 @@ import { Readable } from 'node:stream'
 import { describe, expect, it, vi } from 'vitest'
 
 const createSubject = () => {
+  const listObjects = vi.fn<S3ServiceType['listObjects']>()
   const uploadObject = vi.fn<S3ServiceType['uploadObject']>()
   const sendSqsMessage = vi.fn<SqsServiceType['sendSqsMessage']>()
   const s3Service = {
+    listObjects,
     uploadObject,
   } satisfies S3ServiceType
   const sqsService = {
@@ -30,6 +32,7 @@ const createSubject = () => {
   })
 
   return {
+    listObjects,
     sendSqsMessage,
     service: createDocumentUploaderService(s3Service, sqsService, logger),
     uploadObject,
@@ -37,6 +40,55 @@ const createSubject = () => {
 }
 
 describe('createDocumentUploaderService', () => {
+  describe('FUNCTION - listDocuments', () => {
+    it('returns metadata for the files belonging to the user', async () => {
+      const { listObjects, service } = createSubject()
+      listObjects.mockResolvedValue([
+        {
+          objectKey: 'documents/user-123/projects/Design.PDF',
+          size: 1024,
+          lastModified: new Date('2026-08-03T01:02:03.000Z'),
+          eTag: 'etag-123',
+        },
+        {
+          objectKey: 'documents/user-123/notes',
+          size: 0,
+        },
+      ])
+
+      await expect(service.listDocuments({ userId: 'user-123' })).resolves.toEqual({
+        documents: [
+          {
+            objectKey: 'documents/user-123/projects/Design.PDF',
+            fileName: 'Design.PDF',
+            fileType: 'pdf',
+            size: 1024,
+            lastModified: '2026-08-03T01:02:03.000Z',
+            eTag: 'etag-123',
+          },
+          {
+            objectKey: 'documents/user-123/notes',
+            fileName: 'notes',
+            fileType: '',
+            size: 0,
+          },
+        ],
+      })
+
+      expect(listObjects).toHaveBeenCalledWith({
+        bucketName: config.services.aws.s3.knowledgeBase.bucketName,
+        userId: 'user-123',
+      })
+    })
+
+    it('returns an empty list when S3 has no files', async () => {
+      const { listObjects, service } = createSubject()
+      listObjects.mockResolvedValue([])
+
+      await expect(service.listDocuments({ userId: 'user-123' })).resolves.toEqual({ documents: [] })
+    })
+  })
+
   describe('FUNCTION - uploadDocument', () => {
     it('uploads the document, schedules processing, and returns its identifiers', async () => {
       const { sendSqsMessage, service, uploadObject } = createSubject()
