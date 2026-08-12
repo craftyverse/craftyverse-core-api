@@ -1,7 +1,8 @@
 import { config } from '@/config/env'
-import { createS3Service } from '@/infrastructure/s3/s3.service'
 import { S3Client } from '@aws-sdk/client-s3'
 import type { FastifyBaseLogger } from 'fastify'
+
+import { createS3Service } from './s3.service'
 
 /**
  * Creates an S3 client configured for the application's object storage
@@ -25,4 +26,4 @@ export const buildS3Client = () =>
  */
 export const buildS3Service = (logger: FastifyBaseLogger) => createS3Service(buildS3Client(), logger)
 
-export type { S3ListedObject, S3ServiceType } from '@/infrastructure/s3/s3.service'
+export type { S3ServiceType } from './s3.service'

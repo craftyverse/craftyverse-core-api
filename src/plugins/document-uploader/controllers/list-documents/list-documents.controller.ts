@@ -1,5 +1,5 @@
+import { transformUserReply } from '@/dto/user-response'
 import { getRequestServices } from '@/services'
-import { transformUserReply } from '@/utils/user-response'
 import { CoreTypes } from '@craftyverse/types'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import createHttpError from 'http-errors'

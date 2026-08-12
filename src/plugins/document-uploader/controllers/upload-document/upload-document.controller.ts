@@ -1,7 +1,7 @@
 import { config } from '@/config/env'
+import { transformUserReply } from '@/dto/user-response'
 import { getMultipartTextField } from '@/plugins/document-uploader/utils/multipart/multipart'
 import { getRequestServices } from '@/services'
-import { transformUserReply } from '@/utils/user-response'
 import { CoreTypes } from '@craftyverse/types'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import createHttpError from 'http-errors'
