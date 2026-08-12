@@ -1,3 +1,4 @@
+import { transformUserReply } from '@/dto/user-response'
 import { getRequestServices } from '@/services'
 import { CoreTypes } from '@craftyverse/types'
 import type { FastifyReply, FastifyRequest } from 'fastify'
@@ -38,13 +39,12 @@ export const loginController = async (
     throw createHttpError.NotFound(message)
   }
 
+  const user = transformUserReply(existingUser)
   const authResponse = await authService.login({ email, password })
 
   const response = {
     ...authResponse,
-    user: {
-      ...existingUser,
-    },
+    user,
   }
 
   return reply.send(response)

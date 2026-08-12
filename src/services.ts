@@ -1,11 +1,10 @@
+import { buildS3Service, type S3ServiceType } from '@/infrastructure/s3'
 import { buildSqsService, type SqsServiceType } from '@/infrastructure/sqs'
 import { buildAuthService, type AuthServiceType } from '@/plugins/auth/service'
-import {
-  buildDocumentUploaderService,
-  type DocumentUploaderServiceType,
-} from '@/plugins/document-uploader/service/document-uploader'
-import { buildS3Service, type S3ServiceType } from '@/plugins/document-uploader/service/s3'
+import { buildDocumentUploaderService, type DocumentUploaderServiceType } from '@/plugins/document-uploader/service'
 import { buildEmailService, type EmailServiceType } from '@/plugins/email/service'
+import { buildInstitutionService, type InstitutionServiceType } from '@/plugins/institution/service'
+import { buildLocationService, type LocationServiceType } from '@/plugins/location/service'
 import { buildUserService, type UserServiceType } from '@/plugins/user/service'
 import type { FastifyBaseLogger, FastifyInstance, FastifyRequest } from 'fastify'
 
@@ -16,6 +15,8 @@ export type ServiceFactories = {
   s3: (logger: FastifyBaseLogger) => S3ServiceType
   sqs: (logger: FastifyBaseLogger) => SqsServiceType
   document: (logger: FastifyBaseLogger) => DocumentUploaderServiceType
+  location: (logger: FastifyBaseLogger) => LocationServiceType
+  institution: (logger: FastifyBaseLogger) => InstitutionServiceType
 }
 
 export type ServiceOverrides = Partial<ServiceFactories>
@@ -27,6 +28,8 @@ export type RequestServices = {
   s3: S3ServiceType
   sqs: SqsServiceType
   document: DocumentUploaderServiceType
+  location: LocationServiceType
+  institution: InstitutionServiceType
 }
 
 const buildServiceFactories = (overrides: ServiceOverrides = {}): ServiceFactories => ({
@@ -36,6 +39,8 @@ const buildServiceFactories = (overrides: ServiceOverrides = {}): ServiceFactori
   s3: buildS3Service,
   sqs: buildSqsService,
   document: buildDocumentUploaderService,
+  location: buildLocationService,
+  institution: buildInstitutionService,
   ...overrides,
 })
 
@@ -50,4 +55,6 @@ export const getRequestServices = (request: FastifyRequest): RequestServices => 
   s3: request.server.services.s3(request.log),
   sqs: request.server.services.sqs(request.log),
   document: request.server.services.document(request.log),
+  location: request.server.services.location(request.log),
+  institution: request.server.services.institution(request.log),
 })

@@ -1,6 +1,6 @@
 import { config } from '@/config/env'
+import type { S3ServiceType } from '@/infrastructure/s3'
 import type { SqsServiceType } from '@/infrastructure/sqs'
-import type { S3ServiceType } from '@/plugins/document-uploader/service/s3'
 import { validateFolderPath } from '@/plugins/document-uploader/utils/document-object-key'
 import { validateFileName } from '@/plugins/document-uploader/utils/document-object-key/document-object-key'
 import type { FastifyBaseLogger } from 'fastify'

@@ -8,7 +8,7 @@ export const isUserStatus = (status: string): status is CommonTypes.UserStatus =
 
 export const isUserRole = (role: string): role is CommonTypes.UserRole => Value.Check(CommonTypes.UserRoleSchema, role)
 
-export const toUserReply = (user: UserEntity): CommonTypes.User => {
+export const transformUserReply = (user: UserEntity): CommonTypes.User => {
   const status = user.status ?? null
   const role = user.role
 

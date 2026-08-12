@@ -1,5 +1,5 @@
 import { userRepository } from '@/models/repositories'
-import type { DocumentUploaderServiceType } from '@/plugins/document-uploader/service/document-uploader'
+import type { DocumentUploaderServiceType } from '@/plugins/document-uploader/service'
 import type { InjectOptions } from 'fastify'
 import { describe, expect, it } from 'vitest'
 

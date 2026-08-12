@@ -9,7 +9,7 @@ export class UserEntity extends TimestampEntity {
   @Column({ name: 'auth0_user_id', type: 'varchar', length: 50, nullable: true })
   auth0UserId?: string | null
 
-  @Column({ type: 'text', unique: true })
+  @Column({ type: 'text' })
   email!: string
 
   @Column({ name: 'first_name', type: 'varchar', length: 50, nullable: false })
@@ -24,13 +24,13 @@ export class UserEntity extends TimestampEntity {
   @Column({ name: 'otp_hash', type: 'text', nullable: true })
   otpHash?: string | null
 
-  @Column({ name: 'otp_hash_expiration', type: 'timestamp', nullable: true })
+  @Column({ name: 'otp_hash_expiration', type: 'timestamptz', nullable: true })
   otpHashExpiration?: string | null
 
   @Column({ name: 'otp_attempts', type: 'integer', default: 0 })
   otpAttempts!: number
 
-  @Column({ name: 'otp_last_sent_at', type: 'timestamp', nullable: true })
+  @Column({ name: 'otp_last_sent_at', type: 'timestamptz', nullable: true })
   otpLastSentAt?: string | null
 
   @Column({ name: 'role', type: 'varchar', nullable: true })

@@ -1,7 +1,7 @@
 import { config } from '@/config/env'
+import { transformUserReply } from '@/dto/user-response'
 import { getMultipartTextField } from '@/plugins/document-uploader/utils/multipart/multipart'
 import { getRequestServices } from '@/services'
-import { toUserReply } from '@/utils/user-response'
 import { CoreTypes } from '@craftyverse/types'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import createHttpError from 'http-errors'
@@ -98,7 +98,7 @@ export const uploadDocumentController = async (
     objectKey: documentUploadResponse.objectKey,
     messageId: documentUploadResponse.messageId,
     fileSize: uploadedFile.file.bytesRead.toString(),
-    user: toUserReply(existingUser),
+    user: transformUserReply(existingUser),
   }
 
   return reply.code(201).send(response)

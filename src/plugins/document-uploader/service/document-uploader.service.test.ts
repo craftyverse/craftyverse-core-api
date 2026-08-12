@@ -1,11 +1,10 @@
 import { config } from '@/config/env'
+import type { S3ServiceType } from '@/infrastructure/s3'
 import type { SqsServiceType } from '@/infrastructure/sqs'
-import type { S3ServiceType } from '@/plugins/document-uploader/service/s3'
+import { createDocumentUploaderService } from '@/plugins/document-uploader/service/document-uploader.service'
 import Fastify from 'fastify'
 import { Readable } from 'node:stream'
 import { describe, expect, it, vi } from 'vitest'
-
-import { createDocumentUploaderService } from './document-uploader.service'
 
 const createSubject = () => {
   const uploadObject = vi.fn<S3ServiceType['uploadObject']>()

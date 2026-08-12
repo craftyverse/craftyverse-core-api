@@ -3,7 +3,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, vi, type Mocked } f
 import type { createApp } from '@/app'
 import { AppDataSource } from '@/db/data-source'
 import type { AuthServiceType } from '@/plugins/auth/service/auth.service'
-import type { DocumentUploaderServiceType } from '@/plugins/document-uploader/service/document-uploader'
+import type { DocumentUploaderServiceType } from '@/plugins/document-uploader/service'
+import type { InstitutionServiceType } from '@/plugins/institution/service/institution.service'
+import type { LocationServiceType } from '@/plugins/location/service/location.service'
 
 type CreateApp = typeof createApp
 type TestApp = Awaited<ReturnType<CreateApp>>
@@ -14,6 +16,8 @@ declare global {
   var app: TestApp
   var authService: Mocked<AuthServiceType>
   var documentUploaderService: Mocked<DocumentUploaderServiceType>
+  var locationService: Mocked<LocationServiceType>
+  var institutionService: Mocked<InstitutionServiceType>
 }
 
 /**
@@ -98,6 +102,8 @@ beforeEach(async () => {
 
   globalThis.authService = createMockService<AuthServiceType>('authService')
   globalThis.documentUploaderService = createMockService<DocumentUploaderServiceType>('documentUploaderService')
+  globalThis.locationService = createMockService<LocationServiceType>('locationService')
+  globalThis.institutionService = createMockService<InstitutionServiceType>('institutionService')
   globalThis.app = await createApp({
     connectDatabase: false,
     logger: false,

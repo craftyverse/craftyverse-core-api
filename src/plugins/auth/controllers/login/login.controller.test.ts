@@ -83,6 +83,36 @@ describe('loginController', () => {
     expect(globalThis.authService.login).not.toHaveBeenCalled()
   })
 
+  it('returns a clear error without calling Auth0 when the persisted user has an invalid role', async () => {
+    await userRepository.save(
+      userRepository.create({
+        auth0UserId: 'auth0|123',
+        email: validBody.email,
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        role: 'legacy-admin',
+        status: 'verified',
+      }),
+    )
+
+    const response = await globalThis.app.inject({
+      body: validBody,
+      headers: {
+        authorization: 'Bearer test-service-token',
+      },
+      method: 'POST',
+      url: '/auth/login',
+    })
+
+    expect(response.statusCode).toBe(500)
+    expect(response.json()).toMatchObject({
+      error: 'Internal Server Error',
+      message: 'User does not have a valid role',
+      statusCode: 500,
+    })
+    expect(globalThis.authService.login).not.toHaveBeenCalled()
+  })
+
   it('returns an authentication error from Auth0 without changing the persisted user', async () => {
     const user = await createUser()
     globalThis.authService.login.mockRejectedValue(createHttpError.Unauthorized('Invalid email and password'))
