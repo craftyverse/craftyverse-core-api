@@ -1,5 +1,6 @@
 import { transformInstitution } from '@/dto/institution-response'
 import { resolvePostgresError } from '@/errors/postgres-error'
+import type { InstitutionEntity } from '@/models/institution.model'
 import { institutionRepository } from '@/models/repositories'
 import { CommonTypes } from '@craftyverse/types'
 import type { FastifyBaseLogger } from 'fastify'
@@ -37,6 +38,11 @@ export type InstitutionServiceType = {
     secondaryBrandColor?: string
     status: string
   }) => Promise<CommonTypes.Institution>
+
+  listInstitution: (params: { page: number; pageSize: number }) => Promise<{
+    data: InstitutionEntity[]
+    pagination: CommonTypes.Pagination
+  }>
 }
 
 /**
@@ -104,7 +110,32 @@ export const createInstitutionService = (logger: FastifyBaseLogger): Institution
     }
   }
 
+  const listInstitution: InstitutionServiceType['listInstitution'] = async ({ page, pageSize }) => {
+    const [institutions, total] = await institutionRepository.findAndCount({
+      relations: {
+        location: true,
+      },
+      order: {
+        createdAt: 'DESC',
+        id: 'DESC',
+      },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    })
+
+    return {
+      data: institutions,
+      pagination: {
+        page,
+        pageSize,
+        total,
+        totalPages: Math.ceil(total / pageSize),
+      },
+    }
+  }
+
   return {
     createInstitution,
+    listInstitution,
   }
 }

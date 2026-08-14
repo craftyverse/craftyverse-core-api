@@ -93,10 +93,8 @@ describe('createLocationService', () => {
         timezone: 'Australia/Melbourne',
       })
 
-      expect(result).toMatchObject({
-        addressLine1: null,
-        addressLine2: null,
-      })
+      expect(result).not.toHaveProperty('addressLine1')
+      expect(result).not.toHaveProperty('addressLine2')
 
       const persistedLocation = await locationRepository.findOneByOrFail({ id: result.id })
 

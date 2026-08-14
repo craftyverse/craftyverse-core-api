@@ -4,8 +4,8 @@ import { CommonTypes } from '@craftyverse/types'
 export const transformLocation = (location: LocationEntity): CommonTypes.Location => {
   return {
     id: location.id,
-    ...(location.addressLine1 !== undefined && { addressLine1: location.addressLine1 }),
-    ...(location.addressLine2 !== undefined && { addressLine2: location.addressLine2 }),
+    ...(location.addressLine1 != null && { addressLine1: location.addressLine1 }),
+    ...(location.addressLine2 != null && { addressLine2: location.addressLine2 }),
     city: location.city,
     state: location.state,
     country: location.country,
