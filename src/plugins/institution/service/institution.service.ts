@@ -1,12 +1,7 @@
 import { transformInstitution } from '@/dto/institution-response'
-<<<<<<< Updated upstream
-import { resolvePostgresError } from '@/errors/postgres-error'
-=======
 import { resolvePostgresError, type PostgresDriverError } from '@/errors/postgres-error'
-import type { InstitutionEntity } from '@/models/institution.model'
->>>>>>> Stashed changes
 import { institutionRepository } from '@/models/repositories'
-import { INSTITUTION_CONSTRAINT_MAP } from '@/plugins/institution/institution-database-errors'
+import { INSTITUTION_CONSTRAINT_MAP } from '@/plugins/institution/institution-database.errors'
 import { CommonTypes } from '@craftyverse/types'
 import type { FastifyBaseLogger } from 'fastify'
 import createHttpError from 'http-errors'
