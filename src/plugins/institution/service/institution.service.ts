@@ -1,12 +1,18 @@
 import { transformInstitution } from '@/dto/institution-response'
+<<<<<<< Updated upstream
 import { resolvePostgresError } from '@/errors/postgres-error'
+=======
+import { resolvePostgresError, type PostgresDriverError } from '@/errors/postgres-error'
+import type { InstitutionEntity } from '@/models/institution.model'
+>>>>>>> Stashed changes
 import { institutionRepository } from '@/models/repositories'
+import { INSTITUTION_CONSTRAINT_MAP } from '@/plugins/institution/institution-database-errors'
 import { CommonTypes } from '@craftyverse/types'
 import type { FastifyBaseLogger } from 'fastify'
 import createHttpError from 'http-errors'
 import { QueryFailedError } from 'typeorm'
 
-export type InstitutionServiceType = {
+export interface InstitutionServiceType {
   /**
    * Creates and persists an institution associated with an existing location.
    *
@@ -85,8 +91,8 @@ export const createInstitutionService = (logger: FastifyBaseLogger): Institution
         throw error
       }
 
-      const dbError = error.driverError as { code?: string; constraint?: string }
-      const databaseError = resolvePostgresError(dbError)
+      const dbError = error.driverError as PostgresDriverError
+      const databaseError = resolvePostgresError(dbError, INSTITUTION_CONSTRAINT_MAP)
 
       if (!databaseError) {
         throw error

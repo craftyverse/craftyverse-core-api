@@ -4,7 +4,7 @@ export type DatabaseErrorDefinition = {
   message: string
 }
 
-type PostgresDriverError = {
+export type PostgresDriverError = {
   code?: string
   constraint?: string
 }
@@ -47,25 +47,12 @@ export const POSTGRES_ERROR_MAP: Readonly<Record<string, DatabaseErrorDefinition
   },
 }
 
-export const POSTGRES_CONSTRAINT_MAP: Readonly<Record<string, DatabaseErrorDefinition>> = {
-  UQ_institution_active_location_name: {
-    statusCode: 409,
-    code: 'INSTITUTION_NAME_CONFLICT',
-    message: 'An institution with this name already exists at this location',
-  },
-  UQ_institution_active_domain: {
-    statusCode: 409,
-    code: 'INSTITUTION_DOMAIN_CONFLICT',
-    message: 'An institution with this domain already exists',
-  },
-}
-
-export const resolvePostgresError = ({
-  code,
-  constraint,
-}: PostgresDriverError): DatabaseErrorDefinition | undefined => {
+export const resolvePostgresError = (
+  { code, constraint }: PostgresDriverError,
+  constraintMap: Readonly<Record<string, DatabaseErrorDefinition>> = {},
+): DatabaseErrorDefinition | undefined => {
   if (constraint) {
-    const constraintError = POSTGRES_CONSTRAINT_MAP[constraint]
+    const constraintError = constraintMap[constraint]
 
     if (constraintError) {
       return constraintError

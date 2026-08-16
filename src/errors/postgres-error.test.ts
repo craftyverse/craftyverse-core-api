@@ -3,16 +3,27 @@ import { describe, expect, it } from 'vitest'
 import { resolvePostgresError } from './postgres-error'
 
 describe('resolvePostgresError', () => {
-  it('prefers a business-specific constraint error over its generic PostgreSQL error', () => {
+  it('prefers a supplied constraint error over its generic PostgreSQL error', () => {
+    const constraintMap = {
+      UQ_example_active_name: {
+        statusCode: 409,
+        code: 'EXAMPLE_NAME_CONFLICT',
+        message: 'An example with this name already exists',
+      },
+    }
+
     expect(
-      resolvePostgresError({
-        code: '23505',
-        constraint: 'UQ_institution_active_domain',
-      }),
+      resolvePostgresError(
+        {
+          code: '23505',
+          constraint: 'UQ_example_active_name',
+        },
+        constraintMap,
+      ),
     ).toEqual({
       statusCode: 409,
-      code: 'INSTITUTION_DOMAIN_CONFLICT',
-      message: 'An institution with this domain already exists',
+      code: 'EXAMPLE_NAME_CONFLICT',
+      message: 'An example with this name already exists',
     })
   })
 
