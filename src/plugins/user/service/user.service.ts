@@ -29,7 +29,7 @@ export type UserServiceType = {
    * @param email - Email address to look up.
    * @returns The matching user, or `null` when no user exists for the email.
    */
-  findByEmail: (email: string) => Promise<UserEntity | null>
+  findOneBy: (identifier: { email: string } | { auth0UserId: string }) => Promise<UserEntity | null>
 
   /**
    * Updates a persisted user by email address.
@@ -50,7 +50,7 @@ export type UserServiceType = {
  */
 export const createUserService = (logger: FastifyBaseLogger): UserServiceType => {
   const createUser: UserServiceType['createUser'] = async (params): Promise<UserEntity> => {
-    const existingUser = await findByEmail(params.email)
+    const existingUser = await findOneBy({ email: params.email })
 
     if (existingUser) {
       const message = 'User already exists'
@@ -76,12 +76,12 @@ export const createUserService = (logger: FastifyBaseLogger): UserServiceType =>
    * @param email - Email address to look up.
    * @returns The matching user, or `null` when no user exists for the email.
    */
-  const findByEmail: UserServiceType['findByEmail'] = async (email) => {
-    const user = await userRepository.findOne({ where: { email } })
+  const findOneBy: UserServiceType['findOneBy'] = async (identifier) => {
+    const user = await userRepository.findOne({ where: identifier })
 
     if (!user) {
       const message = 'User not found'
-      logger.warn({ message, email })
+      logger.warn({ message, identifier })
       return null
     }
 
@@ -89,7 +89,7 @@ export const createUserService = (logger: FastifyBaseLogger): UserServiceType =>
   }
 
   const updateByEmail: UserServiceType['updateByEmail'] = async (email, fields) => {
-    const existingUser = await findByEmail(email)
+    const existingUser = await findOneBy({ email })
 
     if (!existingUser) {
       const message = `User: ${email} was not found`
@@ -104,7 +104,7 @@ export const createUserService = (logger: FastifyBaseLogger): UserServiceType =>
 
   return {
     createUser,
-    findByEmail,
+    findOneBy,
     updateByEmail,
   }
 }

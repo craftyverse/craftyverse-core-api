@@ -32,7 +32,7 @@ export const listDocumentsController = async (
   const { user: userService, document: documentUploadService } = getRequestServices(request)
   const body = request.body
 
-  const existingUser = await userService.findByEmail(body.userEmail)
+  const existingUser = await userService.findOneBy({ email: body.userEmail })
 
   if (!existingUser) {
     const message = 'The provided user does not exists'

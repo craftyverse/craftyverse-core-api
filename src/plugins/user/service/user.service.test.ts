@@ -91,7 +91,7 @@ describe('createUserService', () => {
       })
       expect(persistedUser?.id).toBe('id' in result ? result.id : undefined)
       expect(warn).toHaveBeenCalledWith({
-        email: 'person@example.com',
+        identifier: { email: 'person@example.com' },
         message: 'User not found',
       })
       expect(error).not.toHaveBeenCalled()
@@ -155,7 +155,7 @@ describe('createUserService', () => {
     })
   })
 
-  describe('FUNCTION - findByEmail', () => {
+  describe('FUNCTION - findOneBy', () => {
     it('returns a persisted user by email', async () => {
       const { service, warn } = createSubject()
       const user = await userRepository.save(
@@ -166,7 +166,7 @@ describe('createUserService', () => {
         }),
       )
 
-      await expect(service.findByEmail('person@example.com')).resolves.toMatchObject({
+      await expect(service.findOneBy({ email: 'person@example.com' })).resolves.toMatchObject({
         email: 'person@example.com',
         firstName: 'Ada',
         id: user.id,
@@ -175,13 +175,32 @@ describe('createUserService', () => {
       expect(warn).not.toHaveBeenCalled()
     })
 
-    it('logs and returns null when no user exists for the email', async () => {
+    it('returns a persisted user by Auth0 user ID', async () => {
+      const { service, warn } = createSubject()
+      const user = await userRepository.save(
+        userRepository.create({
+          auth0UserId: 'auth0|123',
+          email: 'person@example.com',
+          firstName: 'Ada',
+          lastName: 'Lovelace',
+        }),
+      )
+
+      await expect(service.findOneBy({ auth0UserId: 'auth0|123' })).resolves.toMatchObject({
+        auth0UserId: 'auth0|123',
+        email: 'person@example.com',
+        id: user.id,
+      })
+      expect(warn).not.toHaveBeenCalled()
+    })
+
+    it('logs the identifier and returns null when no user exists', async () => {
       const { service, warn } = createSubject()
 
-      await expect(service.findByEmail('missing@example.com')).resolves.toBeNull()
+      await expect(service.findOneBy({ email: 'missing@example.com' })).resolves.toBeNull()
 
       expect(warn).toHaveBeenCalledWith({
-        email: 'missing@example.com',
+        identifier: { email: 'missing@example.com' },
         message: 'User not found',
       })
     })
@@ -295,7 +314,7 @@ describe('createUserService', () => {
 
       await expect(userRepository.count()).resolves.toBe(0)
       expect(warn).toHaveBeenCalledWith({
-        email: 'missing@example.com',
+        identifier: { email: 'missing@example.com' },
         message: 'User not found',
       })
       expect(error).toHaveBeenCalledWith({

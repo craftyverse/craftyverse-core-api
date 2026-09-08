@@ -33,7 +33,7 @@ export const registerUserController = async (
   const currentTime = new Date()
 
   const [existingDbUser, existingAuth0User] = await Promise.all([
-    userService.findByEmail(email),
+    userService.findOneBy({ email }),
     authService.userExists(email),
   ])
 

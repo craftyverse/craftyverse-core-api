@@ -96,8 +96,8 @@ export const defineConfig = (configEnvRaw: string): ConfigType => {
         accessKeyId: requireEnv('AWS_ACCESS_KEY_ID'),
         secretKeyId: requireEnv('AWS_SECRET_ACCESS_KEY'),
         region: requireEnv('AWS_REGION'),
+        endpoint: requireEnv('AWS_ENDPOINT'),
         s3: {
-          endpoint: requireEnv('AWS_ENDPOINT'),
           knowledgeBase: {
             bucketName: requireEnv('AWS_KNOWLEDGE_BASE_BUCKET'),
           },
