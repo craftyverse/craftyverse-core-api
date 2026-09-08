@@ -62,5 +62,5 @@ export const getRequestServices = (request: FastifyRequest): RequestServices => 
   document: request.server.services.document(request.log),
   location: request.server.services.location(request.log),
   institution: request.server.services.institution(request.log),
-  faculty: request.server.services.faculty(request.log)
+  faculty: request.server.services.faculty(request.log),
 })

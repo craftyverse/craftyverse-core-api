@@ -10,7 +10,8 @@ import type { LocationServiceType } from '@/plugins/location/service/location.se
 type CreateApp = typeof createApp
 type TestApp = Awaited<ReturnType<CreateApp>>
 
-const requiresTestApp = () => expect.getState().testPath?.includes('/controllers/') ?? false
+const isUnitTest = () => /\.unit\.test\.tsx?$/.test(expect.getState().testPath ?? '')
+const requiresTestApp = () => !isUnitTest() && (expect.getState().testPath?.includes('/controllers/') ?? false)
 
 declare global {
   var app: TestApp
@@ -78,6 +79,10 @@ const truncateTables = async () => {
 }
 
 beforeAll(async () => {
+  if (isUnitTest()) {
+    return
+  }
+
   const testDatabaseUrl = process.env.DATABASE_URL?.trim()
 
   if (!testDatabaseUrl?.includes('_test')) {
@@ -122,6 +127,10 @@ afterEach(async () => {
 })
 
 afterAll(async () => {
+  if (isUnitTest()) {
+    return
+  }
+
   if (AppDataSource.isInitialized) {
     await AppDataSource.destroy()
   }
