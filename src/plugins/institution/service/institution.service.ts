@@ -1,11 +1,9 @@
 import { transformInstitution } from '@/dto/institution-response'
-import { resolvePostgresError, type PostgresDriverError } from '@/errors/postgres-error'
+import { throwPostgresHttpError } from '@/errors/postgres-error'
 import { institutionRepository } from '@/models/repositories'
-import { INSTITUTION_CONSTRAINT_MAP } from '@/plugins/institution/institution-database.errors'
+import { INSTITUTION_CONSTRAINT_MAP } from '@/plugins/institution/service/institution-database.errors'
 import { CommonTypes } from '@craftyverse/types'
 import type { FastifyBaseLogger } from 'fastify'
-import createHttpError from 'http-errors'
-import { QueryFailedError } from 'typeorm'
 
 export interface InstitutionServiceType {
   /**
@@ -73,7 +71,7 @@ export const createInstitutionService = (logger: FastifyBaseLogger): Institution
     }
 
     try {
-      const institution = institutionRepository.create(body)
+      const institution = institutionRepository.create({ ...body, status: 'draft' })
       const response = await institutionRepository.save(institution)
       const persistedInstitution = await institutionRepository.findOneOrFail({
         where: { id: response.id },
@@ -82,26 +80,7 @@ export const createInstitutionService = (logger: FastifyBaseLogger): Institution
 
       return transformInstitution(persistedInstitution)
     } catch (error) {
-      if (!(error instanceof QueryFailedError)) {
-        throw error
-      }
-
-      const dbError = error.driverError as PostgresDriverError
-      const databaseError = resolvePostgresError(dbError, INSTITUTION_CONSTRAINT_MAP)
-
-      if (!databaseError) {
-        throw error
-      }
-
-      logger.warn({
-        message: databaseError.message,
-        code: databaseError.code,
-      })
-
-      throw createHttpError(databaseError.statusCode, databaseError.message, {
-        code: databaseError.code,
-        cause: error,
-      })
+      return throwPostgresHttpError(error, logger, INSTITUTION_CONSTRAINT_MAP)
     }
   }
 
