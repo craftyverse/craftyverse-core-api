@@ -21,8 +21,8 @@ importers:
         specifier: ^3.1098.0
         version: 3.1098.0(@aws-sdk/client-s3@3.1097.0)
       '@craftyverse/types':
-        specifier: ^0.1.48
-        version: 0.1.48
+        specifier: ^0.1.55
+        version: 0.1.55
       '@fastify/autoload':
         specifier: ^6.3.1
         version: 6.3.1
@@ -296,8 +296,8 @@ packages:
     resolution: {integrity: sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA==}
     engines: {node: '>=18'}
 
-  '@craftyverse/types@0.1.48':
-    resolution: {integrity: sha512-4c1LsmZ7sCEicB1nTek8mi1YQsfnfIYq38GYIvLutMrMnvg4A8sk2/pao7iHavF4txZpTZ6VJkc7QA7Ylc2sSg==}
+  '@craftyverse/types@0.1.55':
+    resolution: {integrity: sha512-kkoOfE6MBVZFe6chBKsz/Yyn/06xw0HTR1DujtYh0lJRrqYfASYEWMZMDxfDh+w6VzGEi+zHmGFip0iq7v1kAA==}
 
   '@emnapi/core@1.11.1':
     resolution: {integrity: sha512-RSvbQmHzdKzNsLYa/wHrbc3KN4sYLKAdPZxqiM2HATqv/SBk2/ENSHpvXGaLOMcsAyz0poEGqkmmKYG3OWiJEQ==}
@@ -1624,8 +1624,8 @@ packages:
     resolution: {integrity: sha512-B7+VDyb8Tl6oMJT9oSO2CW8XC/T4UcJGrwOVoNGwOQsQYhlpfajmrMj5xeejqaASq3V/EqThyOeATEOMuSEXiA==}
     engines: {node: '>=12'}
 
-  postcss@8.5.26:
-    resolution: {integrity: sha512-u82N74LFzG8ca+dD8puPnplTXoGH4fTPpVGuIbt36G3qvNlkvfD0lEAZSxaly3KX8TS/L1A1gsCEmvKmBcVbkQ==}
+  postcss@8.5.28:
+    resolution: {integrity: sha512-RRuzqDtt5Y9h3quz5hWhK+TPnsmVs6WwSU6LkJMeY4HstUEDuYTG8UJSdawMRzmzAtV+KEoG8N3Qg2qLy5vM/A==}
     engines: {node: ^10 || ^12 || >=14}
 
   postgres-array@2.0.0:
@@ -1950,8 +1950,8 @@ packages:
     engines: {node: '>=14.17'}
     hasBin: true
 
-  undici-types@6.28.0:
-    resolution: {integrity: sha512-FnO9H9rmJvJbP5Mwy0XICbDezlIKf6WYRkDMCm8uukbHlKWMzmD5jodVA7F1k+TrAiZhWieDcoFayjVN5mnGUg==}
+  undici-types@6.28.1:
+    resolution: {integrity: sha512-8sc9COfigHECtZwvbJdkTu3zy+U4HHmJVceTSl8T+RSWBCupR+6SGzWf+hUoklc3DxBUBzGbTQzYBFLpafwLOw==}
 
   undici-types@7.24.6:
     resolution: {integrity: sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg==}
@@ -2441,7 +2441,7 @@ snapshots:
 
   '@bcoe/v8-coverage@1.0.2': {}
 
-  '@craftyverse/types@0.1.48':
+  '@craftyverse/types@0.1.55':
     dependencies:
       '@sinclair/typebox': 0.34.49
 
@@ -3031,7 +3031,7 @@ snapshots:
   auth0@4.37.1:
     dependencies:
       jose: 4.15.9
-      undici-types: 6.28.0
+      undici-types: 6.28.1
       uuid: 11.1.1
 
   auth0@5.13.0:
@@ -3723,7 +3723,7 @@ snapshots:
     dependencies:
       queue-lit: 1.5.2
 
-  postcss@8.5.26:
+  postcss@8.5.28:
     dependencies:
       nanoid: 3.3.18
       picocolors: 1.1.1
@@ -3976,7 +3976,7 @@ snapshots:
 
   typescript@6.0.3: {}
 
-  undici-types@6.28.0: {}
+  undici-types@6.28.1: {}
 
   undici-types@7.24.6: {}
 
@@ -3992,7 +3992,7 @@ snapshots:
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
-      postcss: 8.5.26
+      postcss: 8.5.28
       rolldown: 1.1.5
       tinyglobby: 0.2.17
     optionalDependencies:

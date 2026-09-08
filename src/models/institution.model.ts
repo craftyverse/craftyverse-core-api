@@ -43,5 +43,5 @@ export class InstitutionEntity extends TimestampEntity {
   secondaryBrandColor?: string
 
   @Column({ name: 'status', type: 'varchar', length: 50, nullable: false })
-  status!: string
+  status!: CommonTypes.InstitutionStatus
 }

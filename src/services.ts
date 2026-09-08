@@ -3,6 +3,8 @@ import { buildSqsService, type SqsServiceType } from '@/infrastructure/sqs'
 import { buildAuthService, type AuthServiceType } from '@/plugins/auth/service'
 import { buildDocumentUploaderService, type DocumentUploaderServiceType } from '@/plugins/document-uploader/service'
 import { buildEmailService, type EmailServiceType } from '@/plugins/email/service'
+import { buildFacultyService } from '@/plugins/faculty/service'
+import type { FacultyServiceType } from '@/plugins/faculty/service/faculty.service'
 import { buildInstitutionService, type InstitutionServiceType } from '@/plugins/institution/service'
 import { buildLocationService, type LocationServiceType } from '@/plugins/location/service'
 import { buildUserService, type UserServiceType } from '@/plugins/user/service'
@@ -17,6 +19,7 @@ export type ServiceFactories = {
   document: (logger: FastifyBaseLogger) => DocumentUploaderServiceType
   location: (logger: FastifyBaseLogger) => LocationServiceType
   institution: (logger: FastifyBaseLogger) => InstitutionServiceType
+  faculty: (logger: FastifyBaseLogger) => FacultyServiceType
 }
 
 export type ServiceOverrides = Partial<ServiceFactories>
@@ -30,6 +33,7 @@ export type RequestServices = {
   document: DocumentUploaderServiceType
   location: LocationServiceType
   institution: InstitutionServiceType
+  faculty: FacultyServiceType
 }
 
 const buildServiceFactories = (overrides: ServiceOverrides = {}): ServiceFactories => ({
@@ -41,6 +45,7 @@ const buildServiceFactories = (overrides: ServiceOverrides = {}): ServiceFactori
   document: buildDocumentUploaderService,
   location: buildLocationService,
   institution: buildInstitutionService,
+  faculty: buildFacultyService,
   ...overrides,
 })
 
@@ -57,4 +62,5 @@ export const getRequestServices = (request: FastifyRequest): RequestServices => 
   document: request.server.services.document(request.log),
   location: request.server.services.location(request.log),
   institution: request.server.services.institution(request.log),
+  faculty: request.server.services.faculty(request.log)
 })

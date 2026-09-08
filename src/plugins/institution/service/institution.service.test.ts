@@ -54,7 +54,7 @@ describe('createInstitutionService', () => {
   })
 
   describe('FUNCTION - createInstitution', () => {
-    it('creates and persists an institution with its location and optional fields', async () => {
+    it('creates and persists a draft institution even when active status is requested', async () => {
       const location = await createLocation()
       const { service, warn } = createSubject()
 
@@ -81,7 +81,7 @@ describe('createInstitutionService', () => {
         brandImageAssetId: 'brand-image-asset',
         primaryBrandColor: '#123456',
         secondaryBrandColor: '#ABCDEF',
-        status: 'active',
+        status: 'draft',
         location: {
           id: location.id,
           city: 'Sydney',
@@ -106,7 +106,7 @@ describe('createInstitutionService', () => {
         brandImageAssetId: 'brand-image-asset',
         primaryBrandColor: '#123456',
         secondaryBrandColor: '#ABCDEF',
-        status: 'active',
+        status: 'draft',
       })
       expect(result.createdAt).toBe(persistedInstitution.createdAt.toISOString())
       expect(result.updatedAt).toBe(persistedInstitution.updatedAt.toISOString())

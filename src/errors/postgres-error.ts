@@ -61,3 +61,33 @@ export const resolvePostgresError = (
 
   return code ? POSTGRES_ERROR_MAP[code] : undefined
 }
+
+/** Throws a mapped HTTP error, or propagates an unrecognised error unchanged. */
+export const throwPostgresHttpError = (
+  error: unknown,
+  logger: Pick<FastifyBaseLogger, 'warn'>,
+  constraintMap: Readonly<Record<string, DatabaseErrorDefinition>> = {},
+): never => {
+  if (!(error instanceof QueryFailedError)) {
+    throw error
+  }
+
+  const databaseError = resolvePostgresError(error.driverError as PostgresDriverError, constraintMap)
+
+  if (!databaseError) {
+    throw error
+  }
+
+  logger.warn({
+    message: databaseError.message,
+    code: databaseError.code,
+  })
+
+  throw createHttpError(databaseError.statusCode, databaseError.message, {
+    code: databaseError.code,
+    cause: error,
+  })
+}
+import type { FastifyBaseLogger } from 'fastify'
+import createHttpError from 'http-errors'
+import { QueryFailedError } from 'typeorm'
