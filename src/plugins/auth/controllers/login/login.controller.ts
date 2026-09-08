@@ -31,7 +31,7 @@ export const loginController = async (
 
   const { auth: authService, user: userservice } = getRequestServices(request)
 
-  const existingUser = await userservice.findByEmail(email)
+  const existingUser = await userservice.findOneBy({ email })
 
   if (!existingUser) {
     const message = 'user not found'

@@ -78,7 +78,7 @@ export const uploadDocumentController = async (
     throw createHttpError(message)
   }
 
-  const existingUser = await userservice.findByEmail(userEmail)
+  const existingUser = await userservice.findOneBy({ email: userEmail })
 
   if (!existingUser) {
     const message = 'provided user does not exist'

@@ -28,7 +28,7 @@ export const verifyUserController = async (
 ) => {
   const { email, otp } = request.body
   const { auth: authService, user: userService } = getRequestServices(request)
-  const existingUser = await userService.findByEmail(email)
+  const existingUser = await userService.findOneBy({ email })
 
   if (!existingUser) {
     const message = 'user does not exist'

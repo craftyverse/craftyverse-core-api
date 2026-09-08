@@ -41,8 +41,8 @@ export const ConfigSchema = Type.Object({
       region: Type.String(),
       accessKeyId: Type.String(),
       secretKeyId: Type.String(),
+      endpoint: Type.String(),
       s3: Type.Object({
-        endpoint: Type.String(),
         knowledgeBase: Type.Object({
           bucketName: Type.String(),
         }),

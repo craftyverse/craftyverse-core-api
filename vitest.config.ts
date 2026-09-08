@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config'
 const testDatabaseUrl =
   process.env.TEST_DATABASE_URL?.trim() ||
   process.env.DATABASE_URL?.trim() ||
-  'postgresql://tonyli@localhost:5432/craftyverse_test'
+  'postgresql://craftyverse_test:craftyverse_test@localhost:5434/craftyverse_test'
 
 export default defineConfig({
   resolve: {
