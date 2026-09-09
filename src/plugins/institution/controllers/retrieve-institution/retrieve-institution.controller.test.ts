@@ -1,102 +1,130 @@
+import { institutionRepository, locationRepository } from '@/models/repositories'
 import { CoreTypes } from '@craftyverse/types'
 import { Value } from '@sinclair/typebox/value'
-import createHttpError from 'http-errors'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-const institutionId = '00000000-0000-4000-8000-000000000001'
-
-const createFixture = async () => {
-  globalThis.app.services.institution = () => globalThis.institutionService
-  const retrieveInstitution = globalThis.institutionService.retrieveInstitution
-  const logError = vi.spyOn(globalThis.app.log, 'error')
-
-  const institution: CoreTypes.institution.RetrieveInstitutionReply = {
-    ...Value.Create(CoreTypes.institution.RetrieveInstitutionReplySchema),
-    id: institutionId,
-    name: 'Crafty University',
-    type: 'university',
-    status: 'active',
-  }
-  const retrieve = (headers: Record<string, string> = { authorization: 'Bearer test-service-token' }) =>
-    globalThis.app.inject({ method: 'GET', url: `/institution/${institutionId}`, headers })
-
-  return { retrieveInstitution, institution, logError, retrieve }
-}
-
-describe('retrieveInstitutionController', () => {
-  it.each([true, false])('returns the institution (optional fields present: %s)', async (includeOptionalFields) => {
-    const { retrieveInstitution, institution, logError, retrieve } = await createFixture()
-    if (includeOptionalFields) {
-      Object.assign(institution, {
+const createInstitution = async (includeOptionalFields = false, name = 'Crafty University') => {
+  const location = await locationRepository.save(
+    locationRepository.create({
+      city: 'Sydney',
+      state: 'NSW',
+      country: 'Australia',
+      timezone: 'Australia/Sydney',
+      addressLine1: '1 Learning Lane',
+      ...(includeOptionalFields && { addressLine2: 'Building A' }),
+    }),
+  )
+  const optionalFields = includeOptionalFields
+    ? {
         website: 'https://crafty.edu.au',
         domain: 'crafty.edu.au',
         logoAssetId: 'logo-asset',
         brandImageAssetId: 'brand-image-asset',
         primaryBrandColor: '#123456',
         secondaryBrandColor: '#ABCDEF',
+      }
+    : {}
+  const institution = await institutionRepository.save(
+    institutionRepository.create({
+      name,
+      type: 'university',
+      status: 'active',
+      locationId: location.id,
+      ...optionalFields,
+    }),
+  )
+  return { institution, location, optionalFields }
+}
+
+const retrieve = (
+  institutionId: string,
+  headers: Record<string, string> = { authorization: 'Bearer test-service-token' },
+) => globalThis.app.inject({ method: 'GET', url: `/institution/${institutionId}`, headers })
+
+describe('retrieveInstitutionController', () => {
+  it.each([true, false])(
+    'retrieves a persisted institution (optional fields present: %s)',
+    async (includeOptionalFields) => {
+      await createInstitution(false, 'Another University')
+      const { institution, location, optionalFields } = await createInstitution(includeOptionalFields)
+
+      const response = await retrieve(institution.id)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.json()).toEqual({
+        id: institution.id,
+        name: 'Crafty University',
+        type: 'university',
+        status: 'active',
+        ...optionalFields,
+        location: {
+          id: location.id,
+          city: 'Sydney',
+          state: 'NSW',
+          country: 'Australia',
+          timezone: 'Australia/Sydney',
+          addressLine1: '1 Learning Lane',
+          addressLine2: includeOptionalFields ? 'Building A' : '',
+          createdAt: location.createdAt.toISOString(),
+          updatedAt: location.updatedAt.toISOString(),
+          deletedAt: null,
+        },
+        createdAt: institution.createdAt.toISOString(),
+        updatedAt: institution.updatedAt.toISOString(),
+        deletedAt: null,
       })
-    }
-    retrieveInstitution.mockResolvedValue(institution)
+      expect(Value.Check(CoreTypes.institution.RetrieveInstitutionReplySchema, response.json())).toBe(true)
+    },
+  )
 
-    const response = await retrieve()
+  it('returns 404 when the requested institution does not exist', async () => {
+    await createInstitution()
 
-    expect(response.statusCode).toBe(200)
-    expect(response.json()).toEqual(institution)
-    expect(Value.Check(CoreTypes.institution.RetrieveInstitutionReplySchema, response.json())).toBe(true)
-    expect(retrieveInstitution).toHaveBeenCalledExactlyOnceWith({ institutionId })
-    expect(logError).not.toHaveBeenCalled()
-  })
+    const response = await retrieve('00000000-0000-4000-8000-000000000001')
 
-  it.each([null, undefined])('returns 400 and logs when the service returns %s', async (result) => {
-    const { retrieveInstitution, logError, retrieve } = await createFixture()
-    retrieveInstitution.mockResolvedValue(result as never)
-
-    const response = await retrieve()
-
-    expect(response.statusCode).toBe(400)
+    expect(response.statusCode).toBe(404)
     expect(response.json()).toEqual({
-      error: 'Bad Request',
-      statusCode: 400,
-      message: 'Failed to create location',
+      error: 'Not Found',
+      statusCode: 404,
+      message: 'no institution found',
     })
-    expect(retrieveInstitution).toHaveBeenCalledExactlyOnceWith({ institutionId })
-    expect(logError).toHaveBeenCalledExactlyOnceWith({ message: 'Failed to create location' })
   })
 
-  it.each([
-    { error: createHttpError.NotFound('no institution found'), statusCode: 404, name: 'Not Found' },
-    { error: new Error('Database unavailable'), statusCode: 500, name: 'Internal Server Error' },
-  ])('returns $statusCode when the service rejects', async ({ error, statusCode, name }) => {
-    const { retrieveInstitution, retrieve } = await createFixture()
-    retrieveInstitution.mockRejectedValue(error)
+  it('returns 404 for a soft-deleted institution', async () => {
+    const { institution } = await createInstitution()
+    await institutionRepository.softDelete(institution.id)
+    const deletedInstitution = await institutionRepository.findOneOrFail({
+      where: { id: institution.id },
+      withDeleted: true,
+    })
+    expect(deletedInstitution.deletedAt).toBeInstanceOf(Date)
 
-    const response = await retrieve()
+    const response = await retrieve(institution.id)
 
-    expect(response.statusCode).toBe(statusCode)
-    expect(response.json()).toEqual({ error: name, statusCode, message: error.message })
-    expect(retrieveInstitution).toHaveBeenCalledExactlyOnceWith({ institutionId })
+    expect(response.statusCode).toBe(404)
+    expect(response.json()).toMatchObject({ message: 'no institution found' })
   })
 
-  it('returns 500 when request services cannot be resolved', async () => {
-    const { retrieveInstitution, retrieve } = await createFixture()
-    globalThis.app.services.institution = () => {
-      throw new Error('Services unavailable')
-    }
-
-    const response = await retrieve()
+  it('returns 500 when PostgreSQL rejects an invalid institution UUID', async () => {
+    const response = await retrieve('invalid-uuid')
 
     expect(response.statusCode).toBe(500)
-    expect(response.json()).toMatchObject({ message: 'Services unavailable' })
-    expect(retrieveInstitution).not.toHaveBeenCalled()
+    expect(response.json()).toMatchObject({
+      error: 'Internal Server Error',
+      message: 'invalid input syntax for type uuid: "invalid-uuid"',
+    })
   })
 
   it.each([{}, { authorization: 'Bearer invalid-token' }])('rejects unauthorized requests: %j', async (headers) => {
-    const { retrieveInstitution, retrieve } = await createFixture()
+    const { institution } = await createInstitution()
 
-    const response = await retrieve(headers)
+    const response = await retrieve(institution.id, headers)
 
     expect(response.statusCode).toBe(401)
-    expect(response.json()).toMatchObject({ message: 'Missing or invalid service token' })
-    expect(retrieveInstitution).not.toHaveBeenCalled()
+    expect(response.json()).toEqual({
+      error: 'Unauthorized',
+      statusCode: 401,
+      message: 'Missing or invalid service token',
+    })
   })
 })
