@@ -4,17 +4,16 @@ This is the backbone APIs that power all of the systems in Craftyverse ecosystem
 
 ## Docker development
 
-With the infrastructure stack already running and `craftyverse-infrastructure`
-checked out beside this repository, rebuild the core API image and recreate its
-container from this repository:
+Build the development image from this repository:
 
 ```sh
-pnpm docker:rebuild
+pnpm run docker:rebuild
 ```
 
-Use this after changing dependencies, the Dockerfile, or configuration copied into
-the image. Changes inside `src/` reload automatically. The command only recreates
-`core-api`; its dependencies must already be running.
+This builds `craftyverse/core-api:development` using only this repository, without
+requiring the infrastructure repository or a Compose file.
+The repository's `.npmrc` is passed as a BuildKit secret for private packages.
+The command does not recreate or restart existing containers.
 
 ## Environment
 

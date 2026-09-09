@@ -2,8 +2,9 @@ import { transformInstitution } from '@/dto/institution-response'
 import { throwPostgresHttpError } from '@/errors/postgres-error'
 import { institutionRepository } from '@/models/repositories'
 import { INSTITUTION_CONSTRAINT_MAP } from '@/plugins/institution/service/institution-database.errors'
-import { CommonTypes } from '@craftyverse/types'
+import { CommonTypes, CoreTypes } from '@craftyverse/types'
 import type { FastifyBaseLogger } from 'fastify'
+import createHttpError from 'http-errors'
 
 export interface InstitutionServiceType {
   /**
@@ -36,13 +37,23 @@ export interface InstitutionServiceType {
     secondaryBrandColor?: string
     status: string
   }) => Promise<CommonTypes.Institution>
+
+  /**
+   * Retrieves an institution by its identifier.
+   *
+   * @param params - Parameters identifying the institution to retrieve.
+   * @param params.institutionId - Identifier of the institution to retrieve.
+   * @returns The institution, including its location and timestamp values.
+   * @throws NotFound when no institution exists for the supplied identifier.
+   */
+  retrieveInstitution: (params: CoreTypes.institution.RetrieveInstitutionParam) => Promise<CommonTypes.Institution>
 }
 
 /**
  * Builds the institution service backed by the configured institution repository.
  *
  * @param logger - Logger used to record recognised database conflicts before they are returned as HTTP errors.
- * @returns Service methods for creating institutions.
+ * @returns Service methods for creating and retrieving institutions.
  */
 export const createInstitutionService = (logger: FastifyBaseLogger): InstitutionServiceType => {
   const createInstitution: InstitutionServiceType['createInstitution'] = async ({
@@ -84,7 +95,23 @@ export const createInstitutionService = (logger: FastifyBaseLogger): Institution
     }
   }
 
+  const retrieveInstitution: InstitutionServiceType['retrieveInstitution'] = async (
+    params: CoreTypes.institution.RetrieveInstitutionParam,
+  ): Promise<CommonTypes.Institution> => {
+    const institution = await institutionRepository.findOne({
+      where: { id: params.institutionId },
+      relations: { location: true },
+    })
+
+    if (!institution) {
+      throw createHttpError.NotFound('no institution found')
+    }
+
+    return transformInstitution(institution)
+  }
+
   return {
     createInstitution,
+    retrieveInstitution,
   }
 }

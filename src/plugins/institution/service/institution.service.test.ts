@@ -201,4 +201,117 @@ describe('createInstitutionService', () => {
       })
     })
   })
+
+  describe('FUNCTION - retrieveInstitution', () => {
+    const persistInstitution = async (city = 'Sydney') => {
+      const location = await createLocation(city)
+      const institution = await institutionRepository.save(
+        institutionRepository.create({
+          name: `${city} University`,
+          type: 'university',
+          status: 'active',
+          locationId: location.id,
+        }),
+      )
+      return { institution, location }
+    }
+
+    it('retrieves the requested institution and its location with serialized timestamps', async () => {
+      await persistInstitution('Melbourne')
+      const { institution, location } = await persistInstitution()
+      const { service } = createSubject()
+
+      const result = await service.retrieveInstitution({ institutionId: institution.id })
+
+      expect(result).toEqual({
+        id: institution.id,
+        name: 'Sydney University',
+        type: 'university',
+        status: 'active',
+        location: {
+          id: location.id,
+          addressLine1: null,
+          addressLine2: null,
+          city: 'Sydney',
+          state: 'NSW',
+          country: 'Australia',
+          timezone: 'Australia/Sydney',
+          createdAt: location.createdAt.toISOString(),
+          updatedAt: location.updatedAt.toISOString(),
+          deletedAt: null,
+        },
+        createdAt: institution.createdAt.toISOString(),
+        updatedAt: institution.updatedAt.toISOString(),
+        deletedAt: null,
+      })
+    })
+
+    it('returns optional institution and address fields persisted in the database', async () => {
+      const { institution, location } = await persistInstitution()
+      const optionalFields = {
+        website: 'https://crafty.edu.au',
+        domain: 'crafty.edu.au',
+        logoAssetId: 'logo-asset',
+        brandImageAssetId: 'brand-image-asset',
+        primaryBrandColor: '#123456',
+        secondaryBrandColor: '#ABCDEF',
+      }
+      await institutionRepository.update(institution.id, optionalFields)
+      await locationRepository.update(location.id, {
+        addressLine1: '1 College Street',
+        addressLine2: 'Building A',
+      })
+
+      const result = await createSubject().service.retrieveInstitution({ institutionId: institution.id })
+
+      expect(result).toMatchObject({
+        id: institution.id,
+        ...optionalFields,
+        location: {
+          id: location.id,
+          addressLine1: '1 College Street',
+          addressLine2: 'Building A',
+        },
+      })
+    })
+
+    it('rejects with HTTP 404 when the institution does not exist', async () => {
+      await persistInstitution()
+
+      await expect(
+        createSubject().service.retrieveInstitution({ institutionId: '00000000-0000-4000-8000-000000000001' }),
+      ).rejects.toMatchObject({
+        name: 'NotFoundError',
+        statusCode: 404,
+        message: 'no institution found',
+      })
+    })
+
+    it('rejects with HTTP 404 for a soft-deleted institution', async () => {
+      const { institution } = await persistInstitution()
+      await institutionRepository.softDelete(institution.id)
+      const deletedInstitution = await institutionRepository.findOneOrFail({
+        where: { id: institution.id },
+        withDeleted: true,
+      })
+      expect(deletedInstitution.deletedAt).toBeInstanceOf(Date)
+
+      await expect(
+        createSubject().service.retrieveInstitution({ institutionId: institution.id }),
+      ).rejects.toMatchObject({
+        name: 'NotFoundError',
+        statusCode: 404,
+        message: 'no institution found',
+      })
+    })
+
+    it('propagates a database error for an invalid UUID', async () => {
+      await expect(
+        createSubject().service.retrieveInstitution({ institutionId: 'invalid-uuid' }),
+      ).rejects.toMatchObject({
+        name: 'QueryFailedError',
+        driverError: { code: '22P02' },
+      })
+    })
+  })
 })
