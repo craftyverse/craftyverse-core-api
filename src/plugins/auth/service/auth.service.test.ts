@@ -123,6 +123,21 @@ describe('createAuthService', () => {
       })
     })
 
+    it('returns service unavailable when fetching Auth0 signing keys times out', async () => {
+      const { passwordGrant, service, error } = createSubject()
+      const timeout = Object.assign(new Error('request timed out'), { code: 'ERR_JWKS_TIMEOUT' })
+      passwordGrant.mockRejectedValue(timeout)
+
+      await expect(service.login({ email: 'person@example.com', password: 'secret' })).rejects.toMatchObject({
+        statusCode: 503,
+        message: 'Authentication is temporarily unavailable. Please try again.',
+      })
+      expect(error).toHaveBeenCalledWith(
+        { err: timeout, auth0Domain: config.users.auth0.domain },
+        'Auth0 signing-key request timed out',
+      )
+    })
+
     it('preserves errors rejected by the Auth0 SDK', async () => {
       const { passwordGrant, service } = createSubject()
       const authError = new Error("Grant type 'password' not allowed for the client.")

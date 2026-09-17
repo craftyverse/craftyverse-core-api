@@ -8,6 +8,10 @@ import createHttpError from 'http-errors'
 
 export interface FacultyServiceType {
   createFaculty: (params: CoreTypes.faculty.CreateFacultyRequest) => Promise<CommonTypes.Faculty>
+  listFaculties: (args: {
+    query: CoreTypes.faculty.ListFacultyQueryString
+    param: CoreTypes.faculty.ListFacultyParam
+  }) => Promise<CoreTypes.faculty.ListFacultyReply>
 }
 
 export const createFacultyService = (logger: FastifyBaseLogger): FacultyServiceType => {
@@ -33,7 +37,55 @@ export const createFacultyService = (logger: FastifyBaseLogger): FacultyServiceT
     }
   }
 
+  const listFaculties: FacultyServiceType['listFaculties'] = async (args: {
+    query: CoreTypes.faculty.ListFacultyQueryString
+    param: CoreTypes.faculty.ListFacultyParam
+  }) => {
+    const { query, param } = args
+
+    if (!param || !param.institutionId || !query) {
+      const message = 'Missing institution Id and query parameters'
+      logger.error({ message })
+      throw createHttpError.BadRequest(message)
+    }
+
+    const { institutionId } = param
+    const page = query.page ?? 1
+    const pageSize = query.pageSize ?? 20
+
+    try {
+      const [faculties, total] = await facultyRepository.findAndCount({
+        where: {
+          institutionId,
+        },
+        relations: {
+          institution: { location: true },
+          createdBy: true,
+        },
+        order: {
+          name: 'ASC',
+          id: 'ASC',
+        },
+        take: pageSize,
+        skip: (page - 1) * pageSize,
+      })
+
+      return {
+        data: faculties.map((faculty) => transformFaculty(faculty)),
+        pagination: {
+          total,
+          pageSize: pageSize,
+          page: page,
+          totalPages: Math.ceil(total / pageSize),
+        },
+      }
+    } catch (error) {
+      return throwPostgresHttpError(error, logger, FACULTY_CONSTRAINT_MAP)
+    }
+  }
+
   return {
     createFaculty,
+    listFaculties,
   }
 }

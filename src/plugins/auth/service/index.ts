@@ -12,12 +12,16 @@ const buildAuth0Client = () =>
     audience: `https://${config.users.auth0.domain}/api/v2/`,
   })
 
+// Retain the SDK's signing-key cache across request-scoped auth services.
+let authenticationClient: AuthenticationClient | undefined
+
 const buildAuthenticationClient = () =>
-  new AuthenticationClient({
+  (authenticationClient ??= new AuthenticationClient({
     domain: config.users.auth0.domain,
     clientId: config.users.auth0.clientId,
     clientSecret: config.users.auth0.clientSecret,
-  })
+    timeoutDuration: 10_000,
+  }))
 
 export const buildAuthService = (logger: FastifyBaseLogger) =>
   createAuthService(buildAuth0Client(), buildAuthenticationClient(), logger, buildEmailService(logger))
