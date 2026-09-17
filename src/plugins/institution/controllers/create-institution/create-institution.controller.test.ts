@@ -1,4 +1,5 @@
 import { institutionRepository, locationRepository } from '@/models/repositories'
+import type { CoreTypes } from '@craftyverse/types'
 import { describe, expect, it } from 'vitest'
 
 const serviceTokenHeaders = {
@@ -91,8 +92,8 @@ describe('createInstitutionController', () => {
           country: 'Australia',
           timezone: 'Australia/Melbourne',
         },
-        status: 'inactive',
-      },
+        status: 'approved',
+      } satisfies CoreTypes.institution.CreateInstitutionRequest,
       headers: serviceTokenHeaders,
       method: 'POST',
       url: '/institution',

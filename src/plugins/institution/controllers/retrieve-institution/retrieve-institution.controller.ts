@@ -28,13 +28,13 @@ export const retrieveInstitutionController = async (
 ) => {
   const { institution: institutionService } = getRequestServices(request)
 
-  const reuqestedInstitutiton = await institutionService.retrieveInstitution(request.params)
+  const requestedInstitutiton = await institutionService.retrieveInstitution(request.params)
 
-  if (!reuqestedInstitutiton) {
+  if (!requestedInstitutiton) {
     const message = 'Failed to create location'
     request.log.error({ message })
     throw createHttpError.BadRequest(message)
   }
 
-  return reply.status(200).send(reuqestedInstitutiton)
+  return reply.status(200).send(requestedInstitutiton)
 }

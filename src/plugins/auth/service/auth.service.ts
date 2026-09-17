@@ -192,12 +192,21 @@ export const createAuthService = (
   }
 
   const login: AuthServiceType['login'] = async (args: { email: string; password: string }) => {
-    const response = await authenticationClient.oauth.passwordGrant({
-      username: args.email,
-      password: args.password,
-      audience: config.users.auth0.audience,
-      scope: `offline_access openid profile email`,
-    })
+    const response = await authenticationClient.oauth
+      .passwordGrant({
+        username: args.email,
+        password: args.password,
+        audience: config.users.auth0.audience,
+        scope: `offline_access openid profile email`,
+      })
+      .catch((error: unknown) => {
+        if (error && typeof error === 'object' && 'code' in error && error.code === 'ERR_JWKS_TIMEOUT') {
+          logger.error({ err: error, auth0Domain: config.users.auth0.domain }, 'Auth0 signing-key request timed out')
+          throw createError.ServiceUnavailable('Authentication is temporarily unavailable. Please try again.')
+        }
+
+        throw error
+      })
 
     if (!response) {
       throw createError.InternalServerError('We cannot log you in')
