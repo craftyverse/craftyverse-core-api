@@ -133,20 +133,36 @@ export const createInstitutionService = (logger: FastifyBaseLogger): Institution
     const pageSize = query.pageSize ?? 20
 
     try {
-      const [institutions, total] = await institutionRepository.findAndCount({
-        relations: {
-          location: true,
-        },
-        order: {
-          name: 'ASC',
-          id: 'ASC',
-        },
-        take: pageSize,
-        skip: (page - 1) * pageSize,
-      })
+      const query = institutionRepository
+        .createQueryBuilder('institution')
+        .leftJoinAndSelect('institution.location', 'location')
+        .addSelect(
+          (subQuery) =>
+            subQuery
+              .select('COUNT(*)::int')
+              .from('FacultyEntity', 'faculty')
+              .where('faculty.institutionId = institution.id')
+              .andWhere('faculty.deletedAt IS NULL'),
+          'facultyCount',
+        )
+        .orderBy('institution.name', 'ASC')
+        .addOrderBy('institution.id', 'ASC')
+        .take(pageSize)
+        .skip((page - 1) * pageSize)
+
+      const { entities: institutions, raw } = await query.getRawAndEntities<{
+        institution_id: string
+        facultyCount: number
+      }>()
+
+      const total = await query.getCount()
+
+      const facultyCounts = new Map(raw.map((row) => [row.institution_id, row.facultyCount]))
 
       return {
-        data: institutions.map((institution) => transformInstitution(institution)),
+        data: institutions.map((institution) => ({
+          ...transformInstitution(institution, facultyCounts.get(institution.id) ?? 0),
+        })),
         pagination: {
           total,
           pageSize,

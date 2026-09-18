@@ -1,5 +1,5 @@
 import { AppDataSource } from '@/db/data-source'
-import { institutionRepository, locationRepository } from '@/models/repositories'
+import { facultyRepository, institutionRepository, locationRepository, userRepository } from '@/models/repositories'
 import { CoreTypes } from '@craftyverse/types'
 import { Value } from '@sinclair/typebox/value'
 import Fastify from 'fastify'
@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { createInstitutionService } from './institution.service'
 
 const truncateInstitutions = async () => {
-  await AppDataSource.query('TRUNCATE TABLE "institution", "location" RESTART IDENTITY CASCADE')
+  await AppDataSource.query('TRUNCATE TABLE "institution", "location", "users" RESTART IDENTITY CASCADE')
 }
 
 const createLocation = async (city = 'Sydney') =>
@@ -231,6 +231,7 @@ describe('createInstitutionService', () => {
         name: 'Sydney University',
         type: 'university',
         status: 'active',
+        facultyCount: 0,
         location: {
           id: location.id,
           addressLine1: null,
@@ -337,6 +338,80 @@ describe('createInstitutionService', () => {
       return { institutions, location }
     }
     const list = (query: Query = {}) => createSubject().service.listInstitution(query)
+
+    const seedFaculties = async (institutionIds: string[]) => {
+      const user = await userRepository.save(
+        userRepository.create({
+          email: 'institution-faculty-admin@example.com',
+          firstName: 'Ada',
+          lastName: 'Lovelace',
+          role: 'platform-admin',
+          status: 'verified',
+        }),
+      )
+      return facultyRepository.save(
+        institutionIds.map((institutionId, index) =>
+          facultyRepository.create({
+            institutionId,
+            createdById: user.id,
+            name: `Faculty ${index}`,
+            code: `F${index}`,
+            type: 'faculty',
+            status: 'active',
+          }),
+        ),
+      )
+    }
+
+    it('returns numeric faculty counts for each institution, including zero', async () => {
+      const {
+        institutions: [alpha, bravo, charlie],
+      } = await seed(['Alpha', 'Bravo', 'Charlie'])
+      await seedFaculties([alpha!.id, alpha!.id, charlie!.id])
+
+      const result = await list()
+
+      expect(result.data).toMatchObject([
+        { id: alpha!.id, facultyCount: 2 },
+        { id: bravo!.id, facultyCount: 0 },
+        { id: charlie!.id, facultyCount: 1 },
+      ])
+      for (const institution of result.data) {
+        expect(institution).not.toHaveProperty('faculties')
+      }
+      expect([...Value.Errors(CoreTypes.institution.ListInstitutionResponseSchema, result)]).toEqual([])
+      expect(result.pagination).toEqual({ page: 1, pageSize: 20, total: 3, totalPages: 1 })
+    })
+
+    it('excludes soft-deleted faculties and returns zero when all faculties are deleted', async () => {
+      const {
+        institutions: [alpha, bravo],
+      } = await seed(['Alpha', 'Bravo'])
+      const [active, deleted, onlyDeleted] = await seedFaculties([alpha!.id, alpha!.id, bravo!.id])
+      await facultyRepository.softDelete([deleted!.id, onlyDeleted!.id])
+
+      const result = await list()
+
+      expect(result.data).toMatchObject([
+        { id: alpha!.id, facultyCount: 1 },
+        { id: bravo!.id, facultyCount: 0 },
+      ])
+      await expect(facultyRepository.count()).resolves.toBe(1)
+      await expect(facultyRepository.findOneByOrFail({ id: active!.id })).resolves.toBeDefined()
+    })
+
+    it('counts faculties on later pages without changing institution pagination totals', async () => {
+      const {
+        institutions: [alpha, bravo, charlie],
+      } = await seed(['Alpha', 'Bravo', 'Charlie'])
+      await seedFaculties([alpha!.id, bravo!.id, bravo!.id, bravo!.id, charlie!.id])
+
+      const result = await list({ page: 2, pageSize: 1 })
+
+      expect(result.data).toHaveLength(1)
+      expect(result.data[0]).toMatchObject({ id: bravo!.id, facultyCount: 3 })
+      expect(result.pagination).toEqual({ page: 2, pageSize: 1, total: 3, totalPages: 3 })
+    })
 
     it.each([true, false])('returns schema-valid persisted data (optional fields: %s)', async (optional) => {
       const {
@@ -472,7 +547,9 @@ describe('createInstitutionService', () => {
         Object.assign(new Error('Transaction failed'), { code: driverCode }),
       )
       // Inject transient failures without disrupting the shared test database.
-      vi.spyOn(institutionRepository, 'findAndCount').mockRejectedValueOnce(failure)
+      const queryBuilder = institutionRepository.createQueryBuilder('institution')
+      vi.spyOn(queryBuilder, 'getRawAndEntities').mockRejectedValueOnce(failure)
+      vi.spyOn(institutionRepository, 'createQueryBuilder').mockReturnValueOnce(queryBuilder)
       const { service, warn } = createSubject()
       const message = 'The operation could not be completed; please retry'
 
@@ -485,6 +562,30 @@ describe('createInstitutionService', () => {
       expect(warn).toHaveBeenCalledExactlyOnceWith({ code, message })
     })
 
+    it('maps a failure while fetching the pagination total', async () => {
+      const failure = new QueryFailedError(
+        'SELECT COUNT(*) FROM institution',
+        [],
+        Object.assign(new Error('Transaction failed'), { code: '40001' }),
+      )
+      const queryBuilder = institutionRepository.createQueryBuilder('institution')
+      vi.spyOn(queryBuilder, 'getRawAndEntities').mockResolvedValueOnce({ entities: [], raw: [] })
+      vi.spyOn(queryBuilder, 'getCount').mockRejectedValueOnce(failure)
+      vi.spyOn(institutionRepository, 'createQueryBuilder').mockReturnValueOnce(queryBuilder)
+      const { service, warn } = createSubject()
+
+      await expect(service.listInstitution({})).rejects.toMatchObject({
+        statusCode: 503,
+        code: 'TRANSACTION_CONFLICT',
+        cause: failure,
+      })
+      expect(queryBuilder.getCount).toHaveBeenCalledExactlyOnceWith()
+      expect(warn).toHaveBeenCalledExactlyOnceWith({
+        code: 'TRANSACTION_CONFLICT',
+        message: 'The operation could not be completed; please retry',
+      })
+    })
+
     it.each([
       new Error('Institution query failed'),
       new QueryFailedError(
@@ -493,7 +594,9 @@ describe('createInstitutionService', () => {
         Object.assign(new Error('Connection lost'), { code: '08006' }),
       ),
     ])('propagates unmapped failures unchanged: %s', async (failure) => {
-      vi.spyOn(institutionRepository, 'findAndCount').mockRejectedValueOnce(failure)
+      const queryBuilder = institutionRepository.createQueryBuilder('institution')
+      vi.spyOn(queryBuilder, 'getRawAndEntities').mockRejectedValueOnce(failure)
+      vi.spyOn(institutionRepository, 'createQueryBuilder').mockReturnValueOnce(queryBuilder)
       const { service, warn } = createSubject()
 
       await expect(service.listInstitution({})).rejects.toBe(failure)

@@ -56,6 +56,7 @@ describe('retrieveInstitutionController', () => {
         name: 'Crafty University',
         type: 'university',
         status: 'active',
+        facultyCount: 0,
         ...optionalFields,
         location: {
           id: location.id,

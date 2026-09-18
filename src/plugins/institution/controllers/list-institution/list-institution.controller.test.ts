@@ -1,4 +1,4 @@
-import { institutionRepository, locationRepository } from '@/models/repositories'
+import { facultyRepository, institutionRepository, locationRepository, userRepository } from '@/models/repositories'
 import accessTokenRouteLogging from '@/plugins/auth/hooks/auth.hook'
 import institutionPlugin from '@/plugins/institution/institution.routes'
 import { decorateServices } from '@/services'
@@ -52,6 +52,30 @@ describe('listInstitutionController', () => {
   }
   const list = (query = '') => app.inject({ method: 'GET', url: `/institution${query}`, headers })
 
+  const seedFaculties = async (institutionIds: string[]) => {
+    const user = await userRepository.save(
+      userRepository.create({
+        email: 'faculty-count@example.com',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        role: 'platform-admin',
+        status: 'verified',
+      }),
+    )
+    return facultyRepository.save(
+      institutionIds.map((institutionId, index) =>
+        facultyRepository.create({
+          institutionId,
+          createdById: user.id,
+          name: `Faculty ${index}`,
+          code: `F${index}`,
+          type: 'faculty',
+          status: 'active',
+        }),
+      ),
+    )
+  }
+
   it('declares the request and response schemas and requires an access token', () => {
     expect(ListInstitutionRouteOptions.config).toEqual({ requiresAccessToken: true })
     expect(ListInstitutionRouteOptions.schema).toBe(ListInstitutionSchema)
@@ -88,6 +112,7 @@ describe('listInstitutionController', () => {
         name: 'Crafty University',
         type: 'university',
         status: 'active',
+        facultyCount: 0,
         ...(optional ? fields : {}),
         location: {
           id: location.id,
@@ -107,6 +132,62 @@ describe('listInstitutionController', () => {
       },
     ])
     expect(result.pagination).toEqual({ page: 1, pageSize: 20, total: 1, totalPages: 1 })
+  })
+
+  it('preserves computed faculty counts in the serialized HTTP response', async () => {
+    const {
+      institutions: [alpha, bravo],
+    } = await seed(['Alpha', 'Bravo'])
+    await seedFaculties([alpha!.id, alpha!.id])
+
+    const response = await list()
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json().data).toMatchObject([
+      { id: alpha!.id, facultyCount: 2 },
+      { id: bravo!.id, facultyCount: 0 },
+    ])
+  })
+
+  it('excludes soft-deleted faculties from counts in the HTTP response', async () => {
+    const {
+      institutions: [alpha, bravo],
+    } = await seed(['Alpha', 'Bravo'])
+    const [, deleted, onlyDeleted] = await seedFaculties([alpha!.id, alpha!.id, bravo!.id])
+    await facultyRepository.softDelete([deleted!.id, onlyDeleted!.id])
+
+    const response = await list()
+
+    expect(response.statusCode).toBe(200)
+    const result = response.json<CoreTypes.institution.ListInstitutionResponse>()
+    expect(result.data).toMatchObject([
+      { id: alpha!.id, facultyCount: 1 },
+      { id: bravo!.id, facultyCount: 0 },
+    ])
+    expect([...Value.Errors(CoreTypes.institution.ListInstitutionResponseSchema, result)]).toEqual([])
+  })
+
+  it('keeps faculty counts associated with the correct institutions across pages', async () => {
+    const {
+      institutions: [alpha, bravo, charlie],
+    } = await seed(['Alpha', 'Bravo', 'Charlie'])
+    await seedFaculties([alpha!.id, alpha!.id, bravo!.id, bravo!.id, bravo!.id])
+
+    for (const [page, institution, count] of [
+      [1, alpha!, 2],
+      [2, bravo!, 3],
+      [3, charlie!, 0],
+    ] as const) {
+      const response = await list(`?page=${page}&pageSize=1`)
+
+      expect(response.statusCode).toBe(200)
+      const result = response.json<CoreTypes.institution.ListInstitutionResponse>()
+      expect(result.data).toHaveLength(1)
+      expect(result.data[0]).toMatchObject({ id: institution.id, facultyCount: count })
+      expect(result.data[0]).not.toHaveProperty('faculties')
+      expect(result.pagination).toEqual({ page, pageSize: 1, total: 3, totalPages: 3 })
+      expect([...Value.Errors(CoreTypes.institution.ListInstitutionResponseSchema, result)]).toEqual([])
+    }
   })
 
   it('defaults to twenty sorted results and counts all matching institutions', async () => {
@@ -168,7 +249,7 @@ describe('listInstitutionController', () => {
     '?pageSize=1.5',
     '?pageSize=abc',
   ])('rejects invalid pagination before querying: %s', async (query) => {
-    const find = vi.spyOn(institutionRepository, 'findAndCount')
+    const find = vi.spyOn(institutionRepository, 'createQueryBuilder')
 
     const response = await list(query)
 
@@ -178,7 +259,7 @@ describe('listInstitutionController', () => {
   })
 
   it.each(['', 'Bearer invalid-token'])('rejects missing or invalid authorization: %s', async (authorization) => {
-    const find = vi.spyOn(institutionRepository, 'findAndCount')
+    const find = vi.spyOn(institutionRepository, 'createQueryBuilder')
 
     const response = await app.inject({ method: 'GET', url: '/institution', headers: { authorization } })
 
@@ -200,7 +281,9 @@ describe('listInstitutionController', () => {
     },
   ])('returns $status when the repository fails', async ({ failure, status, message }) => {
     // Inject failures without disrupting the shared test database; the service remains real.
-    const find = vi.spyOn(institutionRepository, 'findAndCount').mockRejectedValueOnce(failure)
+    const queryBuilder = institutionRepository.createQueryBuilder('institution')
+    vi.spyOn(queryBuilder, 'getRawAndEntities').mockRejectedValueOnce(failure)
+    const find = vi.spyOn(institutionRepository, 'createQueryBuilder').mockReturnValueOnce(queryBuilder)
 
     const response = await list()
 
@@ -213,7 +296,7 @@ describe('listInstitutionController', () => {
   // with the application's real service factories and database connection.
   it.each([undefined, null])('logs and rejects a %s query', async (query) => {
     const error = vi.spyOn(app.log, 'error')
-    const find = vi.spyOn(institutionRepository, 'findAndCount')
+    const find = vi.spyOn(institutionRepository, 'createQueryBuilder')
     const send = vi.fn()
     const status = vi.fn()
     const request = { server: app, log: app.log, query } as unknown as Parameters<typeof listInstitutionController>[0]

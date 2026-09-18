@@ -3,11 +3,15 @@ import { CommonTypes } from '@craftyverse/types'
 
 import { transformLocation } from './location-response'
 
-export const transformInstitution = (institution: InstitutionEntity): CommonTypes.Institution => {
+export const transformInstitution = (
+  institution: InstitutionEntity,
+  facultyCount?: number | undefined,
+): CommonTypes.Institution & { facultyCount: number } => {
   return {
     id: institution.id,
     name: institution.name,
     type: institution.type,
+    facultyCount: facultyCount ?? 0,
     location: transformLocation(institution.location),
     ...(institution.website != undefined && { website: institution.website }),
     ...(institution.domain != undefined && { domain: institution.domain }),
