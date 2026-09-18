@@ -1,6 +1,9 @@
 import { AppDataSource } from '@/db/data-source'
 import { institutionRepository, locationRepository } from '@/models/repositories'
+import { CoreTypes } from '@craftyverse/types'
+import { Value } from '@sinclair/typebox/value'
 import Fastify from 'fastify'
+import { QueryFailedError } from 'typeorm'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createInstitutionService } from './institution.service'
 
@@ -312,6 +315,189 @@ describe('createInstitutionService', () => {
         name: 'QueryFailedError',
         driverError: { code: '22P02' },
       })
+    })
+  })
+
+  describe('FUNCTION - listInstitution', () => {
+    type Query = CoreTypes.institution.ListInstitutionQueryString
+
+    const seed = async (names: string[]) => {
+      const location = await createLocation()
+      await locationRepository.update(location.id, { addressLine1: '1 College Street', addressLine2: 'Building A' })
+      const institutions = await institutionRepository.save(
+        names.map((name) =>
+          institutionRepository.create({
+            name,
+            type: 'university',
+            status: 'active',
+            locationId: location.id,
+          }),
+        ),
+      )
+      return { institutions, location }
+    }
+    const list = (query: Query = {}) => createSubject().service.listInstitution(query)
+
+    it.each([true, false])('returns schema-valid persisted data (optional fields: %s)', async (optional) => {
+      const {
+        institutions: [saved],
+        location,
+      } = await seed(['Crafty University'])
+      const fields = {
+        website: 'https://crafty.edu.au',
+        domain: 'crafty.edu.au',
+        logoAssetId: 'logo',
+        brandImageAssetId: 'brand',
+        primaryBrandColor: '#123456',
+        secondaryBrandColor: '#ABCDEF',
+      }
+      if (optional) await institutionRepository.update(saved!.id, fields)
+      const persisted = await institutionRepository.findOneByOrFail({ id: saved!.id })
+      const { service, warn } = createSubject()
+
+      const result = await service.listInstitution({})
+
+      expect([...Value.Errors(CoreTypes.institution.ListInstitutionResponseSchema, result)]).toEqual([])
+      expect(result.data).toHaveLength(1)
+      expect(result.data[0]).toMatchObject({
+        id: saved!.id,
+        name: 'Crafty University',
+        type: 'university',
+        status: 'active',
+        location: {
+          id: location.id,
+          city: 'Sydney',
+          state: 'NSW',
+          country: 'Australia',
+          timezone: 'Australia/Sydney',
+          addressLine1: '1 College Street',
+          addressLine2: 'Building A',
+        },
+        createdAt: persisted.createdAt.toISOString(),
+        updatedAt: persisted.updatedAt.toISOString(),
+        deletedAt: null,
+      })
+      expect(result.data[0]).not.toHaveProperty('locationId')
+      for (const [key, value] of Object.entries(fields)) {
+        if (optional) expect(result.data[0]).toHaveProperty(key, value)
+        else expect(result.data[0]).not.toHaveProperty(key)
+      }
+      expect(result.pagination).toEqual({ page: 1, pageSize: 20, total: 1, totalPages: 1 })
+      expect(warn).not.toHaveBeenCalled()
+    })
+
+    it('defaults to twenty sorted results and counts records beyond the current page', async () => {
+      const names = Array.from({ length: 21 }, (_, index) => `University ${String(index).padStart(2, '0')}`)
+      await seed([...names].reverse())
+
+      const result = await list()
+
+      expect(result.data.map(({ name }) => name)).toEqual(names.slice(0, 20))
+      expect(result.pagination).toEqual({ page: 1, pageSize: 20, total: 21, totalPages: 2 })
+    })
+
+    it.each<[Query, string[], number]>([
+      [{ page: 2, pageSize: 2 }, ['Charlie', 'Delta'], 3],
+      [{ page: 3, pageSize: 2 }, ['Echo'], 3],
+      [{ page: 4, pageSize: 2 }, [], 3],
+      [{ page: 1, pageSize: 5 }, ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo'], 1],
+      [{ pageSize: 2 }, ['Alpha', 'Bravo'], 3],
+      [{ page: 2 }, [], 1],
+    ])('paginates sorted results for %j', async (query, names, totalPages) => {
+      await seed(['Echo', 'Charlie', 'Alpha', 'Delta', 'Bravo'])
+
+      const result = await list(query)
+
+      expect(result.data.map(({ name }) => name)).toEqual(names)
+      expect(result.pagination).toEqual({ page: query.page ?? 1, pageSize: query.pageSize ?? 20, total: 5, totalPages })
+    })
+
+    it('orders equal names by ID for stable pagination across locations', async () => {
+      const first = await createLocation('Sydney')
+      const second = await createLocation('Melbourne')
+      const ids = ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'] as const
+      await institutionRepository.save([
+        institutionRepository.create({
+          id: ids[1],
+          name: 'University',
+          type: 'university',
+          status: 'active',
+          locationId: first.id,
+        }),
+        institutionRepository.create({
+          id: ids[0],
+          name: 'University',
+          type: 'university',
+          status: 'active',
+          locationId: second.id,
+        }),
+      ])
+
+      const pageOne = await list({ page: 1, pageSize: 1 })
+      const pageTwo = await list({ page: 2, pageSize: 1 })
+
+      expect(pageOne.data.map(({ id }) => id)).toEqual([ids[0]])
+      expect(pageTwo.data.map(({ id }) => id)).toEqual([ids[1]])
+      expect(pageOne.pagination).toEqual({ page: 1, pageSize: 1, total: 2, totalPages: 2 })
+      expect(pageTwo.pagination).toEqual({ page: 2, pageSize: 1, total: 2, totalPages: 2 })
+    })
+
+    it('returns an empty list and zero pages when there are no institutions', async () => {
+      const result = await list()
+
+      expect(result).toEqual({ data: [], pagination: { page: 1, pageSize: 20, total: 0, totalPages: 0 } })
+      expect([...Value.Errors(CoreTypes.institution.ListInstitutionResponseSchema, result)]).toEqual([])
+    })
+
+    it('excludes soft-deleted institutions from both results and totals', async () => {
+      const {
+        institutions: [deleted, active],
+      } = await seed(['Arts University', 'Engineering University'])
+      await institutionRepository.softDelete(deleted!.id)
+
+      const result = await list()
+
+      expect(result.data.map(({ id }) => id)).toEqual([active!.id])
+      expect(result.pagination).toEqual({ page: 1, pageSize: 20, total: 1, totalPages: 1 })
+      await expect(institutionRepository.count({ withDeleted: true })).resolves.toBe(2)
+    })
+
+    it.each([
+      ['40001', 'TRANSACTION_CONFLICT'],
+      ['40P01', 'DATABASE_DEADLOCK'],
+    ])('maps PostgreSQL %s to a retryable error', async (driverCode, code) => {
+      const failure = new QueryFailedError(
+        'SELECT * FROM institution',
+        [],
+        Object.assign(new Error('Transaction failed'), { code: driverCode }),
+      )
+      // Inject transient failures without disrupting the shared test database.
+      vi.spyOn(institutionRepository, 'findAndCount').mockRejectedValueOnce(failure)
+      const { service, warn } = createSubject()
+      const message = 'The operation could not be completed; please retry'
+
+      await expect(service.listInstitution({})).rejects.toMatchObject({
+        statusCode: 503,
+        code,
+        message,
+        cause: failure,
+      })
+      expect(warn).toHaveBeenCalledExactlyOnceWith({ code, message })
+    })
+
+    it.each([
+      new Error('Institution query failed'),
+      new QueryFailedError(
+        'SELECT * FROM institution',
+        [],
+        Object.assign(new Error('Connection lost'), { code: '08006' }),
+      ),
+    ])('propagates unmapped failures unchanged: %s', async (failure) => {
+      vi.spyOn(institutionRepository, 'findAndCount').mockRejectedValueOnce(failure)
+      const { service, warn } = createSubject()
+
+      await expect(service.listInstitution({})).rejects.toBe(failure)
+      expect(warn).not.toHaveBeenCalled()
     })
   })
 })

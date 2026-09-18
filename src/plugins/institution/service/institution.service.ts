@@ -47,6 +47,10 @@ export interface InstitutionServiceType {
    * @throws NotFound when no institution exists for the supplied identifier.
    */
   retrieveInstitution: (params: CoreTypes.institution.RetrieveInstitutionParam) => Promise<CommonTypes.Institution>
+
+  listInstitution: (
+    query: CoreTypes.institution.ListInstitutionQueryString,
+  ) => Promise<CoreTypes.institution.ListInstitutionResponse>
 }
 
 /**
@@ -110,8 +114,42 @@ export const createInstitutionService = (logger: FastifyBaseLogger): Institution
     return transformInstitution(institution)
   }
 
+  const listInstitution: InstitutionServiceType['listInstitution'] = async (
+    query: CoreTypes.institution.ListInstitutionQueryString,
+  ): Promise<CoreTypes.institution.ListInstitutionResponse> => {
+    const page = query.page ?? 1
+    const pageSize = query.pageSize ?? 20
+
+    try {
+      const [institutions, total] = await institutionRepository.findAndCount({
+        relations: {
+          location: true,
+        },
+        order: {
+          name: 'ASC',
+          id: 'ASC',
+        },
+        take: pageSize,
+        skip: (page - 1) * pageSize,
+      })
+
+      return {
+        data: institutions.map((institution) => transformInstitution(institution)),
+        pagination: {
+          total,
+          pageSize,
+          page,
+          totalPages: Math.ceil(total / pageSize),
+        },
+      }
+    } catch (error) {
+      return throwPostgresHttpError(error, logger, INSTITUTION_CONSTRAINT_MAP)
+    }
+  }
+
   return {
     createInstitution,
     retrieveInstitution,
+    listInstitution,
   }
 }
