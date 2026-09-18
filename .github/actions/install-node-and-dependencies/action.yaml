@@ -38,11 +38,10 @@ runs:
         rm -rf node_modules/.cache dist
         
         # Configure pnpm locally inside the workspace container
-        pnpm config set @craftyverse:registry "https://npmjs.org"
+        pnpm config set @craftyverse:registry "https://registry.npmjs.org/"
         pnpm config set //registry.npmjs.org/:_authToken "${{ inputs.npm-token }}"
         pnpm config set always-auth true
         
         pnpm install --frozen-lockfile
       shell: bash
       working-directory: ${{ inputs.working-directory }}
-
