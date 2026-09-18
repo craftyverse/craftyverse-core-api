@@ -15,40 +15,36 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Setup Node.js + npm auth
+    - name: Setup Node.js
       uses: actions/setup-node@v4
       with:
         node-version: ${{ inputs.node-version }}
-        registry-url: "https://registry.npmjs.org"
-        always-auth: true
-      env:
-        NODE_AUTH_TOKEN: ${{ inputs.npm-token }}
 
+    # Use the official pnpm action instead of npm install -g pnpm. 
+    # It handles installation and caching significantly faster.
     - name: Install pnpm
-      run: npm install -g pnpm
-      shell: bash
-
-    - name: Configure pnpm store
-      run: pnpm config set store-dir ~/.pnpm-store
-      shell: bash
+      uses: pnpm/action-setup@v4
+      with:
+        version: 9 # Or your preferred pnpm major version
 
     - name: Cache pnpm store
       uses: actions/cache@v4
       with:
-        path: ~/.pnpm-store
+        path: ~/.local/share/pnpm/store
         key: ${{ runner.os }}-pnpm-${{ hashFiles(format('{0}/pnpm-lock.yaml', inputs.working-directory)) }}
         restore-keys: |
           ${{ runner.os }}-pnpm-
 
-    - name: Clear pnpm store
-      run: pnpm store prune
-      shell: bash
-
+    # Explicitly configure pnpm to authenticate your scope right before running install
     - name: Install dependencies
       run: |
         rm -rf node_modules/.cache dist
+        
+        # Inject auth configuration straight into pnpm for your private scope
+        pnpm config set @craftyverse:registry "https://npmjs.org"
+        pnpm config set //registry.npmjs.org/:_authToken "${{ inputs.npm-token }}"
+        pnpm config set always-auth true
+        
         pnpm install --frozen-lockfile
       shell: bash
       working-directory: ${{ inputs.working-directory }}
-      env:
-        NODE_AUTH_TOKEN: ${{ inputs.npm-token }}
