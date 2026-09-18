@@ -8,7 +8,6 @@ RUN corepack enable && corepack prepare pnpm@10.28.0 --activate
 
 FROM base AS development
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-# Target changed to /app/.npmrc
 RUN --mount=type=secret,id=npmrc,target=/app/.npmrc pnpm install --frozen-lockfile
 COPY tsconfig*.json ./
 COPY src ./src
@@ -19,7 +18,6 @@ RUN pnpm build
 
 FROM base AS production-dependencies
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-# Target changed to /app/.npmrc
 RUN --mount=type=secret,id=npmrc,target=/app/.npmrc pnpm install --prod --frozen-lockfile
 
 FROM base AS runtime
