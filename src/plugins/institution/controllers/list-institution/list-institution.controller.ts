@@ -19,6 +19,16 @@ export const ListInstitutionRouteOptions = {
   schema: ListInstitutionSchema,
 }
 
+/**
+ * Handles GET /institution by returning a paginated list of institutions.
+ *
+ * @param request - Request containing pagination options validated by the route schema.
+ *   Omitted page and pageSize values default to 1 and 20 respectively.
+ * @param reply - Fastify reply used to send the response.
+ * @returns An HTTP 200 reply containing institution data and pagination metadata.
+ * @throws BadRequest when the query object is missing.
+ * @throws Errors from the institution service are propagated to Fastify's error handler.
+ */
 export const listInstitutionController = async (
   request: FastifyRequest<{
     Querystring: CoreTypes.institution.ListInstitutionQueryString
