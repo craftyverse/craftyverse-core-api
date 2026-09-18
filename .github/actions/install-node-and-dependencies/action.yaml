@@ -20,12 +20,10 @@ runs:
       with:
         node-version: ${{ inputs.node-version }}
 
-    # Use the official pnpm action instead of npm install -g pnpm. 
-    # It handles installation and caching significantly faster.
     - name: Install pnpm
       uses: pnpm/action-setup@v4
       with:
-        version: 9 # Or your preferred pnpm major version
+        version: 10.28.0 # Matches your Dockerfile exactly to prevent lockfile conflicts
 
     - name: Cache pnpm store
       uses: actions/cache@v4
@@ -35,12 +33,11 @@ runs:
         restore-keys: |
           ${{ runner.os }}-pnpm-
 
-    # Explicitly configure pnpm to authenticate your scope right before running install
     - name: Install dependencies
       run: |
         rm -rf node_modules/.cache dist
         
-        # Inject auth configuration straight into pnpm for your private scope
+        # Configure pnpm locally inside the workspace container
         pnpm config set @craftyverse:registry "https://npmjs.org"
         pnpm config set //registry.npmjs.org/:_authToken "${{ inputs.npm-token }}"
         pnpm config set always-auth true
@@ -48,3 +45,4 @@ runs:
         pnpm install --frozen-lockfile
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+
