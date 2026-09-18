@@ -336,38 +336,23 @@ describe('createFacultyService through inject', () => {
       await expect(facultyRepository.count({ withDeleted: true })).resolves.toBe(2)
     })
 
-    it.each([
-      ['missing param', { query: {} }],
-      ['missing institution ID', { query: {}, param: {} }],
-      ['empty institution ID', { query: {}, param: { institutionId: '' } }],
-      ['missing query', { param: { institutionId: 'institution-id' } }],
-    ])('rejects %s before querying and logs the validation error', async (_, args) => {
-      const error = vi.spyOn(app.log, 'error')
-      const find = vi.spyOn(facultyRepository, 'findAndCount')
+    it.each(['invalid-uuid', ''])(
+      'maps invalid institution UUID %j to bad request and logs the mapped error',
+      async (institutionId) => {
+        const warn = vi.spyOn(app.log, 'warn')
 
-      // Deliberately bypass the static contract to exercise runtime guards.
-      await expect(createFacultyService(app.log).listFaculties(args as ListArgs)).rejects.toMatchObject({
-        statusCode: 400,
-        message: 'Missing institution Id and query parameters',
-      })
-      expect(error).toHaveBeenCalledWith({ message: 'Missing institution Id and query parameters' })
-      expect(find).not.toHaveBeenCalled()
-    })
-
-    it('maps an invalid institution UUID to bad request and logs the mapped error', async () => {
-      const warn = vi.spyOn(app.log, 'warn')
-
-      await expect(list({}, 'invalid-uuid')).rejects.toMatchObject({
-        statusCode: 400,
-        code: 'INVALID_VALUE_FORMAT',
-        message: 'A supplied value has an invalid format',
-        cause: expect.any(QueryFailedError),
-      })
-      expect(warn).toHaveBeenCalledExactlyOnceWith({
-        code: 'INVALID_VALUE_FORMAT',
-        message: 'A supplied value has an invalid format',
-      })
-    })
+        await expect(list({}, institutionId)).rejects.toMatchObject({
+          statusCode: 400,
+          code: 'INVALID_VALUE_FORMAT',
+          message: 'A supplied value has an invalid format',
+          cause: expect.any(QueryFailedError),
+        })
+        expect(warn).toHaveBeenCalledExactlyOnceWith({
+          code: 'INVALID_VALUE_FORMAT',
+          message: 'A supplied value has an invalid format',
+        })
+      },
+    )
 
     it.each([
       ['40001', 'TRANSACTION_CONFLICT'],

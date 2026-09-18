@@ -1,4 +1,5 @@
 pnpm run lint
 pnpm run code:format
+pnpm docker:rebuild
 pnpm run test
 

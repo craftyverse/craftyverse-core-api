@@ -43,12 +43,6 @@ export const createFacultyService = (logger: FastifyBaseLogger): FacultyServiceT
   }) => {
     const { query, param } = args
 
-    if (!param || !param.institutionId || !query) {
-      const message = 'Missing institution Id and query parameters'
-      logger.error({ message })
-      throw createHttpError.BadRequest(message)
-    }
-
     const { institutionId } = param
     const page = query.page ?? 1
     const pageSize = query.pageSize ?? 20

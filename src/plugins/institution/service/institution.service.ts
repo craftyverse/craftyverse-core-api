@@ -47,13 +47,29 @@ export interface InstitutionServiceType {
    * @throws NotFound when no institution exists for the supplied identifier.
    */
   retrieveInstitution: (params: CoreTypes.institution.RetrieveInstitutionParam) => Promise<CommonTypes.Institution>
+
+  /**
+   * Lists institutions, excluding soft-deleted records, ordered by name and then ID ascending.
+   *
+   * @param query - Validated pagination options; an empty object uses the defaults.
+   * @param query.page - One-based page number. Defaults to 1.
+   * @param query.pageSize - Number of institutions per page. Defaults to 20.
+   * @returns Institutions with locations and serialized timestamps, plus pagination metadata.
+   *   The total counts all matching records, including those outside the requested page.
+   *   An empty database returns an empty data array and zero total pages.
+   * @throws HttpError when PostgreSQL reports a recognised error. Unrecognised database
+   *   and application errors are propagated unchanged.
+   */
+  listInstitution: (
+    query: CoreTypes.institution.ListInstitutionQueryString,
+  ) => Promise<CoreTypes.institution.ListInstitutionResponse>
 }
 
 /**
  * Builds the institution service backed by the configured institution repository.
  *
  * @param logger - Logger used to record recognised database conflicts before they are returned as HTTP errors.
- * @returns Service methods for creating and retrieving institutions.
+ * @returns Service methods for creating, retrieving, and listing institutions.
  */
 export const createInstitutionService = (logger: FastifyBaseLogger): InstitutionServiceType => {
   const createInstitution: InstitutionServiceType['createInstitution'] = async ({
@@ -110,8 +126,42 @@ export const createInstitutionService = (logger: FastifyBaseLogger): Institution
     return transformInstitution(institution)
   }
 
+  const listInstitution: InstitutionServiceType['listInstitution'] = async (
+    query: CoreTypes.institution.ListInstitutionQueryString,
+  ): Promise<CoreTypes.institution.ListInstitutionResponse> => {
+    const page = query.page ?? 1
+    const pageSize = query.pageSize ?? 20
+
+    try {
+      const [institutions, total] = await institutionRepository.findAndCount({
+        relations: {
+          location: true,
+        },
+        order: {
+          name: 'ASC',
+          id: 'ASC',
+        },
+        take: pageSize,
+        skip: (page - 1) * pageSize,
+      })
+
+      return {
+        data: institutions.map((institution) => transformInstitution(institution)),
+        pagination: {
+          total,
+          pageSize,
+          page,
+          totalPages: Math.ceil(total / pageSize),
+        },
+      }
+    } catch (error) {
+      return throwPostgresHttpError(error, logger, INSTITUTION_CONSTRAINT_MAP)
+    }
+  }
+
   return {
     createInstitution,
     retrieveInstitution,
+    listInstitution,
   }
 }
