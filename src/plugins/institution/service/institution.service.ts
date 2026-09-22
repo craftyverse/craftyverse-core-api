@@ -63,6 +63,11 @@ export interface InstitutionServiceType {
   listInstitution: (
     query: CoreTypes.institution.ListInstitutionQueryString,
   ) => Promise<CoreTypes.institution.ListInstitutionResponse>
+
+  updateInstitution: (args: {
+    param: CoreTypes.institution.UpdateInstitutionParam
+    request: CoreTypes.institution.UpdateInstitutionRequest
+  }) => Promise<CoreTypes.institution.UpdateInstitutionReply>
 }
 
 /**
@@ -175,9 +180,34 @@ export const createInstitutionService = (logger: FastifyBaseLogger): Institution
     }
   }
 
+  const updateInstitution: InstitutionServiceType['updateInstitution'] = async (args: {
+    param: CoreTypes.institution.UpdateInstitutionParam
+    request: CoreTypes.institution.UpdateInstitutionRequest
+  }): Promise<CoreTypes.institution.UpdateInstitutionReply> => {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Omit identity, relation, and managed timestamps from the update.
+    const { id, location, createdAt, updatedAt, deletedAt, ...fields } = args.request
+
+    try {
+      const response = await institutionRepository.update(args.param.institutionId, fields)
+
+      if (response.affected === 0) {
+        throw createHttpError.NotFound('Institution not found')
+      }
+      const institution = await institutionRepository.findOneOrFail({
+        where: { id: args.param.institutionId },
+        relations: { location: true },
+      })
+
+      return transformInstitution(institution)
+    } catch (error) {
+      return throwPostgresHttpError(error, logger, INSTITUTION_CONSTRAINT_MAP)
+    }
+  }
+
   return {
     createInstitution,
     retrieveInstitution,
     listInstitution,
+    updateInstitution,
   }
 }

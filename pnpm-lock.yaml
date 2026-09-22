@@ -21,8 +21,8 @@ importers:
         specifier: ^3.1098.0
         version: 3.1135.0(@aws-sdk/client-s3@3.1135.0)
       '@craftyverse/types':
-        specifier: ^0.2.9
-        version: 0.2.9
+        specifier: ^0.2.11
+        version: 0.2.11
       '@fastify/autoload':
         specifier: ^6.3.1
         version: 6.5.0
@@ -254,8 +254,8 @@ packages:
   '@cacheable/utils@2.5.0':
     resolution: {integrity: sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA==}
 
-  '@craftyverse/types@0.2.9':
-    resolution: {integrity: sha512-dksL3UWrlUUgIEIrnKglz3/uM4+Enjw62WRoT+mJ67ahRQjk5tkF5v3KKgjEL3cwMPPihWG5J/UGM4BlLjMEGw==}
+  '@craftyverse/types@0.2.11':
+    resolution: {integrity: sha512-HPDjueJVgC0hRF01VQLNYGkAcyKcaSmfXz5X6dEXnwo5JkjmET9+YTTEyWSRlxPoibbgf63rzu4XBzggVW2YeQ==}
 
   '@epic-web/invariant@1.0.0':
     resolution: {integrity: sha512-lrTPqgvfFQtR/eY/qkIzp98OGdNJu0m5ji3q/nJI8v3SXkRKEnWiOxMmbvcSoAIzv/cGiuvRy57k4suKQSAdwA==}
@@ -2285,7 +2285,7 @@ snapshots:
       hashery: 1.5.1
       keyv: 5.6.0
 
-  '@craftyverse/types@0.2.9':
+  '@craftyverse/types@0.2.11':
     dependencies:
       '@sinclair/typebox': 0.34.52
 
