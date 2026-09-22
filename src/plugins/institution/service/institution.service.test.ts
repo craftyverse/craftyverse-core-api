@@ -205,6 +205,244 @@ describe('createInstitutionService', () => {
     })
   })
 
+  describe('FUNCTION - updateInstitution', () => {
+    const seed = async (name = 'Original University', city = 'Sydney', domain = 'original.edu.au') => {
+      const location = await createLocation(city)
+      const institution = await institutionRepository.save(
+        institutionRepository.create({
+          name,
+          type: 'university',
+          status: 'draft',
+          locationId: location.id,
+          website: 'https://original.edu.au',
+          domain,
+          updatedAt: new Date('2020-01-01T00:00:00.000Z'),
+        }),
+      )
+      return { institution, location, param: { institutionId: institution.id } }
+    }
+
+    it('persists every editable field and returns the institution response with its location', async () => {
+      const { institution, location, param } = await seed()
+      const { service, warn } = createSubject()
+      const fields = {
+        name: 'Updated Institute',
+        type: 'vocational' as const,
+        website: 'https://updated.edu.au',
+        domain: 'updated.edu.au',
+        logoAssetId: 'updated-logo',
+        brandImageAssetId: 'updated-brand-image',
+        primaryBrandColor: '#123456',
+        secondaryBrandColor: '#ABCDEF',
+        status: 'active' as const,
+      }
+
+      const result = await service.updateInstitution({ param, request: fields })
+      const persisted = await institutionRepository.findOneByOrFail({ id: institution.id })
+
+      expect(persisted).toMatchObject({ ...fields, id: institution.id, locationId: location.id })
+      expect(persisted.createdAt).toEqual(institution.createdAt)
+      expect(persisted.updatedAt.getTime()).toBeGreaterThan(institution.updatedAt.getTime())
+      expect(result).toMatchObject({
+        ...fields,
+        id: institution.id,
+        location: { id: location.id, city: location.city },
+        facultyCount: 0,
+        createdAt: institution.createdAt.toISOString(),
+        updatedAt: persisted.updatedAt.toISOString(),
+        deletedAt: null,
+      })
+      expect(result).not.toHaveProperty('location_id')
+      expect(warn).not.toHaveBeenCalled()
+    })
+
+    it('updates only the requested institution and preserves omitted fields', async () => {
+      const { institution, param } = await seed()
+      const { institution: other } = await seed('Other University', 'Melbourne', 'other.edu.au')
+      const { service } = createSubject()
+
+      await service.updateInstitution({ param, request: { status: 'pending_review' } })
+
+      const persisted = await institutionRepository.findOneByOrFail({ id: institution.id })
+      expect(persisted).toEqual({ ...institution, status: 'pending_review', updatedAt: expect.any(Date) })
+      await expect(institutionRepository.findOneByOrFail({ id: other.id })).resolves.toEqual(other)
+    })
+
+    it('ignores the body ID, nested location, and timestamps without mutating the request', async () => {
+      const { institution, location, param } = await seed()
+      const { institution: other, location: otherLocation } = await seed(
+        'Other University',
+        'Melbourne',
+        'other.edu.au',
+      )
+      const request: CoreTypes.institution.UpdateInstitutionRequest = {
+        id: other.id,
+        name: 'Updated University',
+        location: {
+          id: otherLocation.id,
+          city: 'Changed City',
+          state: 'Changed State',
+          country: 'Changed Country',
+          timezone: 'Australia/Perth',
+          addressLine1: '1 College Street',
+          createdAt: '2000-01-01T00:00:00.000Z',
+          updatedAt: '2000-01-01T00:00:00.000Z',
+          deletedAt: null,
+        },
+        createdAt: '2000-01-01T00:00:00.000Z',
+        updatedAt: '2000-01-01T00:00:00.000Z',
+        deletedAt: '2000-01-01T00:00:00.000Z',
+      }
+      const original = structuredClone(request)
+      const { service } = createSubject()
+
+      await service.updateInstitution({ param, request })
+
+      const persisted = await institutionRepository.findOneByOrFail({ id: institution.id })
+      expect(persisted).toEqual({ ...institution, name: request.name, updatedAt: expect.any(Date) })
+      expect(persisted.updatedAt.getTime()).toBeGreaterThan(institution.updatedAt.getTime())
+      await expect(institutionRepository.findOneByOrFail({ id: other.id })).resolves.toEqual(other)
+      await expect(locationRepository.findOneByOrFail({ id: location.id })).resolves.toEqual(location)
+      await expect(locationRepository.findOneByOrFail({ id: otherLocation.id })).resolves.toEqual(otherLocation)
+      expect(request).toEqual(original)
+    })
+
+    it('throws a 404 when no institution matches and leaves existing rows unchanged', async () => {
+      const { institution } = await seed()
+      const { service, warn } = createSubject()
+
+      await expect(
+        service.updateInstitution({
+          param: { institutionId: '00000000-0000-4000-8000-000000000099' },
+          request: { name: 'Missing University' },
+        }),
+      ).rejects.toMatchObject({ statusCode: 404, message: 'Institution not found' })
+
+      await expect(institutionRepository.findOneByOrFail({ id: institution.id })).resolves.toEqual(institution)
+      await expect(institutionRepository.count()).resolves.toBe(1)
+      expect(warn).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['name', 'INSTITUTION_NAME_CONFLICT', 'An institution with this name already exists at this location'],
+      ['domain', 'INSTITUTION_DOMAIN_CONFLICT', 'An institution with this domain already exists'],
+    ] as const)(
+      'maps a case-insensitive duplicate %s to a conflict and rolls back all changes',
+      async (field, code, message) => {
+        const { institution, location, param } = await seed()
+        const otherLocation = field === 'domain' ? await createLocation('Melbourne') : location
+        await institutionRepository.save(
+          institutionRepository.create({
+            name: 'Existing University',
+            type: 'university',
+            status: 'active',
+            domain: 'existing.edu.au',
+            locationId: otherLocation.id,
+          }),
+        )
+        const { service, warn } = createSubject()
+
+        await expect(
+          service.updateInstitution({
+            param,
+            request: {
+              [field]: field === 'name' ? 'EXISTING UNIVERSITY' : 'EXISTING.EDU.AU',
+              website: 'https://must-not-persist.edu.au',
+            },
+          }),
+        ).rejects.toMatchObject({ statusCode: 409, code, message, cause: expect.any(QueryFailedError) })
+
+        await expect(institutionRepository.findOneByOrFail({ id: institution.id })).resolves.toEqual(institution)
+        expect(warn).toHaveBeenCalledExactlyOnceWith({ code, message })
+      },
+    )
+
+    it('allows retaining the same name and domain on the updated institution', async () => {
+      const { institution, param } = await seed()
+      const { service, warn } = createSubject()
+
+      await service.updateInstitution({
+        param,
+        request: { name: institution.name, domain: 'original.edu.au', status: 'active' },
+      })
+
+      await expect(institutionRepository.findOneByOrFail({ id: institution.id })).resolves.toMatchObject({
+        name: institution.name,
+        domain: institution.domain,
+        status: 'active',
+      })
+      expect(warn).not.toHaveBeenCalled()
+    })
+
+    it('allows reusing the name and domain of a soft-deleted institution', async () => {
+      const { institution, location, param } = await seed()
+      const deleted = await institutionRepository.save(
+        institutionRepository.create({
+          name: 'Deleted University',
+          type: 'university',
+          status: 'active',
+          domain: 'deleted.edu.au',
+          locationId: location.id,
+        }),
+      )
+      await institutionRepository.softDelete(deleted.id)
+      const { service, warn } = createSubject()
+
+      await service.updateInstitution({ param, request: { name: deleted.name, domain: 'deleted.edu.au' } })
+
+      await expect(institutionRepository.findOneByOrFail({ id: institution.id })).resolves.toMatchObject({
+        name: deleted.name,
+        domain: deleted.domain,
+      })
+      expect(warn).not.toHaveBeenCalled()
+    })
+
+    it('maps an invalid institution UUID to a bad request', async () => {
+      const { service, warn } = createSubject()
+      const code = 'INVALID_VALUE_FORMAT'
+      const message = 'A supplied value has an invalid format'
+
+      await expect(
+        service.updateInstitution({
+          param: { institutionId: 'not-a-uuid' },
+          request: { name: 'Updated University' },
+        }),
+      ).rejects.toMatchObject({ statusCode: 400, code, message, cause: expect.any(QueryFailedError) })
+
+      expect(warn).toHaveBeenCalledExactlyOnceWith({ code, message })
+    })
+
+    it('propagates an unmapped PostgreSQL length error without changing the institution', async () => {
+      const { institution, param } = await seed()
+      const { service, warn } = createSubject()
+
+      const failure = await service
+        .updateInstitution({ param, request: { name: 'a'.repeat(257) } })
+        .catch((error: unknown) => error)
+
+      expect(failure).toBeInstanceOf(QueryFailedError)
+      expect(failure).toMatchObject({ driverError: { code: '22001' } })
+      await expect(institutionRepository.findOneByOrFail({ id: institution.id })).resolves.toEqual(institution)
+      expect(warn).not.toHaveBeenCalled()
+    })
+
+    it.each([{ id: '00000000-0000-4000-8000-000000000099', deletedAt: null }])(
+      'only refreshes updatedAt when no editable fields remain: %j',
+      async (request) => {
+        const { institution, param } = await seed()
+        const { service, warn } = createSubject()
+
+        const result = await service.updateInstitution({ param, request })
+
+        const persisted = await institutionRepository.findOneByOrFail({ id: institution.id })
+        expect(persisted).toEqual({ ...institution, updatedAt: expect.any(Date) })
+        expect(persisted.updatedAt.getTime()).toBeGreaterThan(institution.updatedAt.getTime())
+        expect(result).toMatchObject({ id: institution.id, updatedAt: persisted.updatedAt.toISOString() })
+        expect(warn).not.toHaveBeenCalled()
+      },
+    )
+  })
+
   describe('FUNCTION - retrieveInstitution', () => {
     const persistInstitution = async (city = 'Sydney') => {
       const location = await createLocation(city)
