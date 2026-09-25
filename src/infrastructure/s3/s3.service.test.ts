@@ -214,4 +214,22 @@ describe('createS3Service', () => {
       })
     })
   })
+
+  describe('FUNCTION - presignGetObject', () => {
+    it('returns a temporary GET URL for the requested object', async () => {
+      const { service } = createSubject()
+
+      const url = await service.presignGetObject({
+        bucketName: 'craftyverse-assets',
+        key: 'documents/user/logos/logo.png',
+        expiresInSeconds: 900,
+      })
+
+      const parsed = new URL(url)
+      expect(`${parsed.hostname}${decodeURIComponent(parsed.pathname)}`).toContain('craftyverse-assets')
+      expect(decodeURIComponent(parsed.pathname)).toContain('documents/user/logos/logo.png')
+      expect(parsed.searchParams.get('X-Amz-Expires')).toBe('900')
+      expect(parsed.searchParams.get('X-Amz-Signature')).toEqual(expect.any(String))
+    })
+  })
 })

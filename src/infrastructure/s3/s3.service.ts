@@ -1,10 +1,12 @@
 import {
+  GetObjectCommand,
   ListObjectsV2Command,
   S3ServiceException,
   type CompleteMultipartUploadCommandOutput,
   type S3Client,
 } from '@aws-sdk/client-s3'
 import { Upload } from '@aws-sdk/lib-storage'
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import type { FastifyBaseLogger } from 'fastify'
 import createHttpError from 'http-errors'
 import type { Readable } from 'node:stream'
@@ -44,6 +46,17 @@ export type S3ServiceType = {
     prefix?: string
     delimiter?: string
   }) => Promise<S3ListedObject[]>
+
+  /**
+   * Creates a temporary URL that a browser can use to read a private object.
+   *
+   * @param params - Object to read and how long the URL should remain valid.
+   * @param params.bucketName - Bucket that stores the object.
+   * @param params.key - Object key to read.
+   * @param params.expiresInSeconds - Lifetime of the URL in seconds.
+   * @returns A presigned GET URL for the object.
+   */
+  presignGetObject: (params: { bucketName: string; key: string; expiresInSeconds?: number }) => Promise<string>
 }
 
 /**
@@ -130,8 +143,12 @@ export const createS3Service = (s3Client: S3Client, logger: FastifyBaseLogger): 
     })
   }
 
+  const presignGetObject: S3ServiceType['presignGetObject'] = ({ bucketName, key, expiresInSeconds = 60 * 60 }) =>
+    getSignedUrl(s3Client, new GetObjectCommand({ Bucket: bucketName, Key: key }), { expiresIn: expiresInSeconds })
+
   return {
     uploadObject,
     listObjects,
+    presignGetObject,
   }
 }

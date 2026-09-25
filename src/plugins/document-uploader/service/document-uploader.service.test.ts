@@ -19,12 +19,19 @@ const createSubject = () => {
   } satisfies SqsServiceType
   const logger = Fastify({ logger: false }).log
 
-  uploadObject.mockResolvedValue({
-    $metadata: {},
-    Bucket: 'knowledge-base',
-    Key: 'uploaded-object-key',
-    ETag: 'etag-123',
-    VersionId: 'version-123',
+  uploadObject.mockImplementation(async ({ body }) => {
+    for await (const chunk of body) {
+      void chunk
+    }
+
+    return {
+      $metadata: {},
+      Bucket: 'knowledge-base',
+      Key: 'uploaded-object-key',
+      ETag: 'etag-123',
+      Location: 'https://knowledge-base.s3.example.com/documents/user-123/projects/2026/design.pdf',
+      VersionId: 'version-123',
+    }
   })
   sendSqsMessage.mockResolvedValue({
     $metadata: {},
@@ -96,6 +103,7 @@ describe('createDocumentUploaderService', () => {
 
       await expect(
         service.uploadDocument({
+          bucketName: config.services.aws.s3.knowledgeBase.bucketName,
           userId: 'user-123',
           folderPath: 'projects/2026',
           fileName: 'design.pdf',
@@ -104,13 +112,15 @@ describe('createDocumentUploaderService', () => {
         }),
       ).resolves.toEqual({
         objectKey: 'documents/user-123/projects/2026/design.pdf',
+        url: 'https://knowledge-base.s3.example.com/documents/user-123/projects/2026/design.pdf',
         messageId: 'message-123',
+        fileSize: Buffer.byteLength('document contents').toString(),
       })
 
       expect(uploadObject).toHaveBeenCalledWith({
         bucketName: config.services.aws.s3.knowledgeBase.bucketName,
         key: 'documents/user-123/projects/2026/design.pdf',
-        body,
+        body: expect.any(Readable),
         contentType: 'application/pdf',
       })
       expect(sendSqsMessage).toHaveBeenCalledWith({
@@ -135,6 +145,7 @@ describe('createDocumentUploaderService', () => {
 
       await expect(
         service.uploadDocument({
+          bucketName: config.services.aws.s3.knowledgeBase.bucketName,
           userId: 'user-123',
           folderPath: '',
           fileName: 'design.pdf',
@@ -157,6 +168,7 @@ describe('createDocumentUploaderService', () => {
 
       await expect(
         service.uploadDocument({
+          bucketName: config.services.aws.s3.knowledgeBase.bucketName,
           userId: 'user-123',
           folderPath: '../private',
           fileName: 'design.pdf',
@@ -177,6 +189,7 @@ describe('createDocumentUploaderService', () => {
 
       await expect(
         service.uploadDocument({
+          bucketName: config.services.aws.s3.knowledgeBase.bucketName,
           userId: 'user-123',
           folderPath: 'projects',
           fileName: '../design.pdf',
@@ -192,6 +205,33 @@ describe('createDocumentUploaderService', () => {
       expect(sendSqsMessage).not.toHaveBeenCalled()
     })
 
+    it('throws a bad gateway error when S3 does not return a document URL', async () => {
+      const { sendSqsMessage, service, uploadObject } = createSubject()
+      uploadObject.mockResolvedValue({
+        $metadata: {},
+        Bucket: 'knowledge-base',
+        Key: 'uploaded-object-key',
+        ETag: 'etag-123',
+        VersionId: 'version-123',
+      })
+
+      await expect(
+        service.uploadDocument({
+          bucketName: config.services.aws.s3.knowledgeBase.bucketName,
+          userId: 'user-123',
+          folderPath: 'projects',
+          fileName: 'design.pdf',
+          body: Readable.from('document contents'),
+          contentType: 'application/pdf',
+        }),
+      ).rejects.toMatchObject({
+        message: 'S3 did not return a document URL',
+        statusCode: 502,
+      })
+
+      expect(sendSqsMessage).not.toHaveBeenCalled()
+    })
+
     it('propagates an upload failure without scheduling processing', async () => {
       const { sendSqsMessage, service, uploadObject } = createSubject()
       const uploadError = new Error('S3 upload failed')
@@ -199,6 +239,7 @@ describe('createDocumentUploaderService', () => {
 
       await expect(
         service.uploadDocument({
+          bucketName: config.services.aws.s3.knowledgeBase.bucketName,
           userId: 'user-123',
           folderPath: 'projects',
           fileName: 'design.pdf',
@@ -217,6 +258,7 @@ describe('createDocumentUploaderService', () => {
 
       await expect(
         service.uploadDocument({
+          bucketName: config.services.aws.s3.knowledgeBase.bucketName,
           userId: 'user-123',
           folderPath: 'projects',
           fileName: 'design.pdf',
@@ -236,6 +278,7 @@ describe('createDocumentUploaderService', () => {
 
       await expect(
         service.uploadDocument({
+          bucketName: config.services.aws.s3.knowledgeBase.bucketName,
           userId: 'user-123',
           folderPath: 'projects',
           fileName: 'design.pdf',

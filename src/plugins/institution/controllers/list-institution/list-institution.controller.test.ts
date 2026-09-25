@@ -93,7 +93,7 @@ describe('listInstitutionController', () => {
     const fields = {
       website: 'https://crafty.edu.au',
       domain: 'crafty.edu.au',
-      logoAssetId: 'logo',
+      logoAssetId: 'documents/user/logos/logo.png',
       brandImageAssetId: 'brand',
       primaryBrandColor: '#123456',
       secondaryBrandColor: '#ABCDEF',
@@ -106,6 +106,7 @@ describe('listInstitutionController', () => {
     expect(response.statusCode).toBe(200)
     const result = response.json<CoreTypes.institution.ListInstitutionResponse>()
     expect([...Value.Errors(CoreTypes.institution.ListInstitutionResponseSchema, result)]).toEqual([])
+    const { logoAssetId, ...fieldsWithoutLogo } = fields
     expect(result.data).toEqual([
       {
         id: saved!.id,
@@ -113,7 +114,7 @@ describe('listInstitutionController', () => {
         type: 'university',
         status: 'active',
         facultyCount: 0,
-        ...(optional ? fields : {}),
+        ...(optional ? { ...fieldsWithoutLogo, logoAssetId: expect.stringContaining('X-Amz-Signature') } : {}),
         location: {
           id: location.id,
           city: 'Sydney',
@@ -132,6 +133,10 @@ describe('listInstitutionController', () => {
       },
     ])
     expect(result.pagination).toEqual({ page: 1, pageSize: 20, total: 1, totalPages: 1 })
+    if (optional) {
+      expect(decodeURIComponent(result.data[0]?.logoAssetId ?? '')).toContain('documents/user/logos/logo.png')
+      expect(result.data[0]?.logoAssetId).not.toBe(logoAssetId)
+    }
   })
 
   it('preserves computed faculty counts in the serialized HTTP response', async () => {

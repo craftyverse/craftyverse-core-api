@@ -3,10 +3,10 @@ import type { S3ServiceType } from '@/infrastructure/s3'
 import type { SqsServiceType } from '@/infrastructure/sqs'
 import { validateFileName, validateFolderPath } from '@/plugins/document-uploader/service/util/document-object-key'
 import { transformListedDocument } from '@/plugins/document-uploader/service/util/listed-document'
+import { measureUploadBody } from '@/plugins/document-uploader/service/util/measure-upload-body'
 import type { CoreTypes } from '@craftyverse/types'
 import type { FastifyBaseLogger } from 'fastify'
 import createHttpError from 'http-errors'
-import type { Readable } from 'node:stream'
 
 /** Operations for uploading documents and retrieving a user's uploaded documents. */
 export type DocumentUploaderServiceType = {
@@ -14,16 +14,12 @@ export type DocumentUploaderServiceType = {
    * Uploads a document to object storage and schedules it for processing.
    *
    * @param args - Document ownership, destination, content, and media type.
-   * @returns The stored object key and ID of the queued processing message.
+   * @returns The stored object key, byte size, S3 object URL, and ID of the queued processing message.
    * @throws When validation, object storage, or message scheduling fails.
    */
-  uploadDocument: (args: {
-    userId: string
-    folderPath: string
-    fileName: string
-    body: Readable
-    contentType: string
-  }) => Promise<{ objectKey: string; messageId: string }>
+  uploadDocument: (
+    args: CoreTypes.documentUploader.UploadDocumentRequest,
+  ) => Promise<CoreTypes.documentUploader.UploadDocumentReply>
 
   /**
    * Lists metadata for every document stored for a user.
@@ -52,33 +48,39 @@ export const createDocumentUploaderService = (
 ): DocumentUploaderServiceType => {
   /** Uploads a validated document and publishes its processing event. */
   const uploadDocument: DocumentUploaderServiceType['uploadDocument'] = async ({
+    bucketName,
     userId,
     folderPath,
     fileName,
     body,
     contentType,
   }) => {
-    const bucketName = config.services.aws.s3.knowledgeBase.bucketName
-
     const validatedFolderPath = validateFolderPath(folderPath)
     const validatedFileName = validateFileName(fileName)
 
     const objectKey = ['documents', userId, validatedFolderPath, validatedFileName].filter(Boolean).join('/')
+    const measuredBody = measureUploadBody(body)
 
     // Step 1: Upload document to S3
     const uploadedDocument = await S3Service.uploadObject({
       bucketName,
       key: objectKey,
-      body,
+      body: measuredBody.body,
       contentType,
     })
+
+    if (!uploadedDocument.Location) {
+      const message = 'S3 did not return a document URL'
+      logger.error({ userId, objectKey, message })
+      throw createHttpError.BadGateway(message)
+    }
 
     // Step 2: publish message to sqs
     const message = {
       schemaVersion: 1,
       eventType: 'document.uploaded',
       object: {
-        bucketName: config.services.aws.s3.knowledgeBase.bucketName,
+        bucketName,
         key: objectKey,
         versionId: uploadedDocument.VersionId,
         eTag: uploadedDocument.ETag,
@@ -99,7 +101,9 @@ export const createDocumentUploaderService = (
 
     const response = {
       objectKey,
+      url: uploadedDocument.Location,
       messageId: sqsResponse.MessageId,
+      fileSize: measuredBody.fileSize(),
     }
 
     return response
