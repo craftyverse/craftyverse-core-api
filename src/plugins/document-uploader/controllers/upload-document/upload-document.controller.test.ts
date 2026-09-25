@@ -13,6 +13,8 @@ type MultipartOptions = {
   fileBody?: string
   folderPath?: string | null
   userEmail?: string | null
+  userId?: string | null
+  bucketName?: string | null
 }
 
 const multipartRequest = ({
@@ -21,6 +23,8 @@ const multipartRequest = ({
   fileBody = 'document contents',
   folderPath = 'projects/2026',
   userEmail = 'ada@example.com',
+  userId = null,
+  bucketName = 'request-upload-bucket',
 }: MultipartOptions = {}): Pick<InjectOptions, 'headers' | 'payload'> => {
   const boundary = 'craftyverse-test-boundary'
   const parts: string[] = []
@@ -31,6 +35,14 @@ const multipartRequest = ({
 
   if (userEmail !== null) {
     parts.push(`--${boundary}\r\nContent-Disposition: form-data; name="userEmail"\r\n\r\n${userEmail}\r\n`)
+  }
+
+  if (userId !== null) {
+    parts.push(`--${boundary}\r\nContent-Disposition: form-data; name="userId"\r\n\r\n${userId}\r\n`)
+  }
+
+  if (bucketName !== null) {
+    parts.push(`--${boundary}\r\nContent-Disposition: form-data; name="bucketName"\r\n\r\n${bucketName}\r\n`)
   }
 
   if (fileFieldName !== null) {
@@ -66,51 +78,53 @@ const createUser = () =>
   )
 
 describe('uploadDocumentController', () => {
-  it('uploads a multipart document and returns its identifiers and user', async () => {
-    const user = await createUser()
-    globalThis.documentUploaderService.uploadDocument.mockImplementation(
-      async ({ body }: Parameters<DocumentUploaderServiceType['uploadDocument']>[0]) => {
-        for await (const chunk of body) {
-          // Drain the upload as the real document service does.
-          void chunk
-        }
+  it.each(['userEmail', 'userId', 'both'] as const)(
+    'uploads a multipart document using %s and returns its identifiers and URL',
+    async (identity) => {
+      const user = identity !== 'userId' ? await createUser() : null
+      const userId = identity === 'userEmail' ? user!.id : 'user-from-request'
+      globalThis.documentUploaderService.uploadDocument.mockImplementation(
+        async ({ body }: Parameters<DocumentUploaderServiceType['uploadDocument']>[0]) => {
+          for await (const chunk of body) {
+            // Drain the upload as the real document service does.
+            void chunk
+          }
 
-        return {
-          messageId: 'message-123',
-          objectKey: 'documents/user-123/projects/2026/design.pdf',
-        }
-      },
-    )
+          return {
+            fileSize: Buffer.byteLength('document contents').toString(),
+            messageId: 'message-123',
+            objectKey: 'documents/user-123/projects/2026/design.pdf',
+            url: 'https://knowledge-base.s3.example.com/documents/user-123/projects/2026/design.pdf',
+          }
+        },
+      )
 
-    const response = await globalThis.app.inject({
-      ...multipartRequest(),
-      method: 'POST',
-      url: '/document-uploader/upload',
-    })
+      const response = await globalThis.app.inject({
+        ...multipartRequest({
+          userEmail: identity === 'userId' ? null : 'ada@example.com',
+          userId: identity === 'userEmail' ? null : userId,
+        }),
+        method: 'POST',
+        url: '/document-uploader/upload',
+      })
 
-    expect(response.statusCode).toBe(201)
-    expect(globalThis.documentUploaderService.uploadDocument).toHaveBeenCalledWith({
-      body: expect.any(Object),
-      contentType: 'application/pdf',
-      fileName: 'design.pdf',
-      folderPath: 'projects/2026',
-      userId: user.id,
-    })
-    expect(response.json()).toMatchObject({
-      fileSize: Buffer.byteLength('document contents').toString(),
-      messageId: 'message-123',
-      objectKey: 'documents/user-123/projects/2026/design.pdf',
-      user: {
-        auth0UserId: 'auth0|123',
-        email: 'ada@example.com',
-        firstName: 'Ada',
-        id: user.id,
-        lastName: 'Lovelace',
-        role: 'student',
-        status: 'verified',
-      },
-    })
-  })
+      expect(response.statusCode).toBe(201)
+      expect(globalThis.documentUploaderService.uploadDocument).toHaveBeenCalledWith({
+        body: expect.any(Object),
+        bucketName: 'request-upload-bucket',
+        contentType: 'application/pdf',
+        fileName: 'design.pdf',
+        folderPath: 'projects/2026',
+        userId,
+      })
+      expect(response.json()).toEqual({
+        fileSize: Buffer.byteLength('document contents').toString(),
+        messageId: 'message-123',
+        objectKey: 'documents/user-123/projects/2026/design.pdf',
+        url: 'https://knowledge-base.s3.example.com/documents/user-123/projects/2026/design.pdf',
+      })
+    },
+  )
 
   it('rejects non-multipart content before calling the upload service', async () => {
     const response = await globalThis.app.inject({
@@ -174,13 +188,13 @@ describe('uploadDocumentController', () => {
     expect(response.statusCode).toBe(500)
     expect(response.json()).toMatchObject({
       error: 'Internal Server Error',
-      message: 'folderPath and userEmail does not exist',
+      message: 'Insufficient information to upload document',
       statusCode: 500,
     })
     expect(globalThis.documentUploaderService.uploadDocument).not.toHaveBeenCalled()
   })
 
-  it('rejects a file without a user email', async () => {
+  it('rejects a file without a user email or user ID', async () => {
     const response = await globalThis.app.inject({
       ...multipartRequest({ userEmail: null }),
       method: 'POST',
@@ -190,7 +204,23 @@ describe('uploadDocumentController', () => {
     expect(response.statusCode).toBe(500)
     expect(response.json()).toMatchObject({
       error: 'Internal Server Error',
-      message: 'folderPath and userEmail does not exist',
+      message: 'Insufficient information to upload document',
+      statusCode: 500,
+    })
+    expect(globalThis.documentUploaderService.uploadDocument).not.toHaveBeenCalled()
+  })
+
+  it('rejects a file without a bucket name', async () => {
+    const response = await globalThis.app.inject({
+      ...multipartRequest({ bucketName: null }),
+      method: 'POST',
+      url: '/document-uploader/upload',
+    })
+
+    expect(response.statusCode).toBe(500)
+    expect(response.json()).toMatchObject({
+      error: 'Internal Server Error',
+      message: 'Insufficient information to upload document',
       statusCode: 500,
     })
     expect(globalThis.documentUploaderService.uploadDocument).not.toHaveBeenCalled()

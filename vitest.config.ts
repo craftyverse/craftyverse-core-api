@@ -28,6 +28,7 @@ export default defineConfig({
       AWS_SECRET_ACCESS_KEY: 'test-secret-key',
       AWS_REGION: 'ap-southeast-2',
       AWS_ENDPOINT: 'http://localhost:4566',
+      AWS_ASSETS_BUCKET: 'test-assets',
       AWS_KNOWLEDGE_BASE_BUCKET: 'test-knowledge-base',
       AWS_DOCUMENT_QUEUE: 'http://localhost:4566/000000000000/test-document-queue',
     },

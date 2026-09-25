@@ -46,6 +46,9 @@ export const ConfigSchema = Type.Object({
         knowledgeBase: Type.Object({
           bucketName: Type.String(),
         }),
+        assets: Type.Object({
+          bucketName: Type.String(),
+        }),
       }),
       sqs: Type.Object({
         documentQueueUrl: Type.String(),

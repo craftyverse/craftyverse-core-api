@@ -1,5 +1,4 @@
 import { config } from '@/config/env'
-import { transformUserReply } from '@/dto/user-response'
 import { getMultipartTextField } from '@/plugins/document-uploader/utils/multipart/multipart'
 import { getRequestServices } from '@/services'
 import { CoreTypes } from '@craftyverse/types'
@@ -68,26 +67,30 @@ export const uploadDocumentController = async (
   }
 
   const folderPath = getMultipartTextField(uploadedFile.fields, 'folderPath')
-
   const userEmail = getMultipartTextField(uploadedFile.fields, 'userEmail')
+  const userIdField = getMultipartTextField(uploadedFile.fields, 'userId')
+  const bucketName = getMultipartTextField(uploadedFile.fields, 'bucketName')
 
-  if (!folderPath || !userEmail) {
+  if (!folderPath || !bucketName || (!userEmail && !userIdField)) {
     uploadedFile.file.resume()
-    const message = 'folderPath and userEmail does not exist'
+    const message = 'Insufficient information to upload document'
     request.log.error({ message })
     throw createHttpError(message)
   }
 
-  const existingUser = await userservice.findOneBy({ email: userEmail })
+  const existingUser = userEmail ? await userservice.findOneBy({ email: userEmail }) : null
+  const userId = userIdField ?? existingUser?.id
 
-  if (!existingUser) {
+  if (!userId) {
+    uploadedFile.file.resume()
     const message = 'provided user does not exist'
     request.log.error({ message })
     throw createHttpError(message)
   }
 
   const documentUploadResponse = await documentUploadService.uploadDocument({
-    userId: existingUser.id,
+    bucketName: bucketName,
+    userId,
     folderPath: folderPath,
     fileName: uploadedFile.filename,
     body: uploadedFile.file,
@@ -98,7 +101,7 @@ export const uploadDocumentController = async (
     objectKey: documentUploadResponse.objectKey,
     messageId: documentUploadResponse.messageId,
     fileSize: uploadedFile.file.bytesRead.toString(),
-    user: transformUserReply(existingUser),
+    url: documentUploadResponse.url,
   }
 
   return reply.code(201).send(response)

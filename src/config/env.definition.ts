@@ -101,6 +101,9 @@ export const defineConfig = (configEnvRaw: string): ConfigType => {
           knowledgeBase: {
             bucketName: requireEnv('AWS_KNOWLEDGE_BASE_BUCKET'),
           },
+          assets: {
+            bucketName: requireEnv('AWS_ASSETS_BUCKET'),
+          },
         },
         sqs: {
           documentQueueUrl: requireEnv('AWS_DOCUMENT_QUEUE'),
