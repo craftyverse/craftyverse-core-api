@@ -1,3 +1,5 @@
+import { config } from '@/config/env'
+import { resolveStoredLogoObject } from '@/plugins/institution/service/util/resolve-logo-object'
 import { getRequestServices } from '@/services'
 import { CoreTypes } from '@craftyverse/types'
 import type { FastifyReply, FastifyRequest } from 'fastify'
@@ -26,7 +28,7 @@ export const retrieveInstitutionController = async (
   }>,
   reply: FastifyReply,
 ) => {
-  const { institution: institutionService } = getRequestServices(request)
+  const { institution: institutionService, s3 } = getRequestServices(request)
 
   const requestedInstitutiton = await institutionService.retrieveInstitution(request.params)
 
@@ -36,5 +38,13 @@ export const retrieveInstitutionController = async (
     throw createHttpError.BadRequest(message)
   }
 
-  return reply.status(200).send(requestedInstitutiton)
+  const logoObject = resolveStoredLogoObject(
+    requestedInstitutiton.logoAssetId,
+    config.services.aws.s3.assets.bucketName,
+  )
+  const response = logoObject
+    ? { ...requestedInstitutiton, logoAssetId: await s3.presignGetObject(logoObject) }
+    : requestedInstitutiton
+
+  return reply.status(200).send(response)
 }

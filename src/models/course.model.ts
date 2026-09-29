@@ -1,8 +1,9 @@
+import { CourseSubjectEntity } from '@/models/course-subject.model'
 import { FacultyEntity } from '@/models/faculty.model'
 import { InstitutionEntity } from '@/models/institution.model'
 import { TimestampEntity } from '@/models/timestamp.model'
 import { UserEntity } from '@/models/users.model'
-import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from 'typeorm'
+import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, Unique } from 'typeorm'
 
 @Entity({ name: 'course' })
 @Index('UQ_course_active_faculty_name', { synchronize: false })
@@ -29,6 +30,9 @@ export class CourseEntity extends TimestampEntity {
     { name: 'institution_id', referencedColumnName: 'institutionId' },
   ])
   faculty!: FacultyEntity
+
+  @OneToMany(() => CourseSubjectEntity, (membership) => membership.course)
+  courseSubjects!: CourseSubjectEntity[]
 
   @Index('IDX_course_created_by')
   @Column({ name: 'created_by', type: 'uuid', nullable: false })

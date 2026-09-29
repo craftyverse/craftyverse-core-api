@@ -30,6 +30,12 @@ export class FacultyEntity extends TimestampEntity {
   @Column({ name: 'description', type: 'text', nullable: true })
   description?: string
 
+  @Column({ name: 'icon_key', type: 'varchar', length: 50, nullable: true })
+  iconKey?: string
+
+  @Column({ name: 'color_key', type: 'varchar', length: 9, nullable: true })
+  colorKey?: string
+
   @Column({ name: 'status', type: 'varchar', length: 50, nullable: false })
   status!: string
 

@@ -58,6 +58,7 @@ describe('retrieveInstitutionController', () => {
         status: 'active',
         facultyCount: 0,
         ...optionalFields,
+        ...(includeOptionalFields && { logoAssetId: expect.stringContaining('X-Amz-Signature') }),
         location: {
           id: location.id,
           city: 'Sydney',
@@ -75,8 +76,28 @@ describe('retrieveInstitutionController', () => {
         deletedAt: null,
       })
       expect(Value.Check(CoreTypes.institution.RetrieveInstitutionReplySchema, response.json())).toBe(true)
+      if (includeOptionalFields) {
+        expect(new URL(response.json().logoAssetId).pathname).toBe('/test-assets/logo-asset')
+        expect((await institutionRepository.findOneByOrFail({ id: institution.id })).logoAssetId).toBe('logo-asset')
+      }
     },
   )
+
+  it.each([
+    'http://localhost:4566/custom-assets/documents/user%40example.com/logos/logo.png',
+    'https://custom-assets.s3.ap-southeast-2.amazonaws.com/documents/user%40example.com/logos/logo.png',
+  ])('presigns a stored logo location: %s', async (logoAssetId) => {
+    const { institution } = await createInstitution()
+    await institutionRepository.update(institution.id, { logoAssetId })
+
+    const response = await retrieve(institution.id)
+
+    expect(response.statusCode).toBe(200)
+    const logoUrl = new URL(response.json().logoAssetId)
+    expect(logoUrl.searchParams.has('X-Amz-Signature')).toBe(true)
+    expect(decodeURIComponent(logoUrl.pathname)).toBe('/custom-assets/documents/user@example.com/logos/logo.png')
+    expect((await institutionRepository.findOneByOrFail({ id: institution.id })).logoAssetId).toBe(logoAssetId)
+  })
 
   it('returns 404 when the requested institution does not exist', async () => {
     await createInstitution()

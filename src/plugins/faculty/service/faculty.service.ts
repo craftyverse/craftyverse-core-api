@@ -1,6 +1,7 @@
-import { transformFaculty } from '@/dto/faculty-response'
+import { transformFaculty, transformFacultyListItem } from '@/dto/faculty-response'
 import { throwPostgresHttpError } from '@/errors/postgres-error'
 import { facultyRepository } from '@/models/repositories'
+import { queryFacultyListWithCounts } from '@/plugins/faculty/queries/list-faculty-query/list-faculty-query.query'
 import { FACULTY_CONSTRAINT_MAP } from '@/plugins/faculty/service/faculty-database.error'
 import { CommonTypes, CoreTypes } from '@craftyverse/types'
 import type { FastifyBaseLogger } from 'fastify'
@@ -48,30 +49,10 @@ export const createFacultyService = (logger: FastifyBaseLogger): FacultyServiceT
     const pageSize = query.pageSize ?? 20
 
     try {
-      const [faculties, total] = await facultyRepository.findAndCount({
-        where: {
-          institutionId,
-        },
-        relations: {
-          institution: { location: true },
-          createdBy: true,
-        },
-        order: {
-          name: 'ASC',
-          id: 'ASC',
-        },
-        take: pageSize,
-        skip: (page - 1) * pageSize,
-      })
-
+      const result = await queryFacultyListWithCounts({ institutionId, page, pageSize })
       return {
-        data: faculties.map((faculty) => transformFaculty(faculty)),
-        pagination: {
-          total,
-          pageSize: pageSize,
-          page: page,
-          totalPages: Math.ceil(total / pageSize),
-        },
+        data: result.data.map(transformFacultyListItem),
+        pagination: result.pagination,
       }
     } catch (error) {
       return throwPostgresHttpError(error, logger, FACULTY_CONSTRAINT_MAP)

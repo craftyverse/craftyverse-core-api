@@ -1,5 +1,6 @@
 import { AppDataSource } from '@/db/data-source'
 import { facultyRepository, institutionRepository, locationRepository, userRepository } from '@/models/repositories'
+import * as facultyListQuery from '@/plugins/faculty/queries/list-faculty-query/list-faculty-query.query'
 import { CoreTypes } from '@craftyverse/types'
 import { Value } from '@sinclair/typebox/value'
 import Fastify, { type FastifyInstance } from 'fastify'
@@ -229,7 +230,7 @@ describe('createFacultyService through inject', () => {
     const seedFaculties = async (names: string[]) =>
       facultyRepository.save(names.map((name) => facultyRepository.create({ ...body, name })))
 
-    it('returns schema-valid DTOs with nested relations and serialized timestamps', async () => {
+    it('returns shared-schema faculty DTOs with relations, counts, and serialized timestamps', async () => {
       const [saved] = await seedFaculties(['Engineering'])
       const result = await list()
 
@@ -242,17 +243,27 @@ describe('createFacultyService through inject', () => {
         code: body.code,
         description: body.description,
         status: body.status,
-        institution: {
-          id: body.institutionId,
-          location: { city: 'Sydney', timezone: 'Australia/Sydney' },
-        },
+        institution: { id: body.institutionId, location: { city: 'Sydney' } },
         createdBy: { id: body.createdById, email: 'faculty-admin@example.com' },
+        subjectCount: 0,
+        resourceCount: 0,
         createdAt: saved!.createdAt.toISOString(),
         updatedAt: saved!.updatedAt.toISOString(),
         deletedAt: null,
       })
       expect(result.data[0]).not.toHaveProperty('institutionId')
       expect(result.data[0]).not.toHaveProperty('createdById')
+    })
+
+    it.each([1, 2])('uses one database round trip for page %i, including empty pages', async (page) => {
+      await seedFaculties(['Engineering'])
+      const logQuery = vi.spyOn(AppDataSource.logger, 'logQuery')
+
+      const result = await list({ page, pageSize: 1 })
+
+      expect(logQuery).toHaveBeenCalledTimes(1)
+      expect(result.data).toHaveLength(page === 1 ? 1 : 0)
+      expect(result.pagination.total).toBe(1)
     })
 
     it('defaults to page one with twenty results and counts all matches', async () => {
@@ -363,7 +374,7 @@ describe('createFacultyService through inject', () => {
         [],
         Object.assign(new Error('Database transaction failed'), { code: driverCode }),
       )
-      vi.spyOn(facultyRepository, 'findAndCount').mockRejectedValueOnce(failure)
+      vi.spyOn(facultyListQuery, 'queryFacultyListWithCounts').mockRejectedValueOnce(failure)
       const warn = vi.spyOn(app.log, 'warn')
       const message = 'The operation could not be completed; please retry'
 
@@ -377,7 +388,7 @@ describe('createFacultyService through inject', () => {
         [],
         Object.assign(new Error('Database connection lost'), { code: '08006' }),
       )
-      vi.spyOn(facultyRepository, 'findAndCount').mockRejectedValueOnce(failure)
+      vi.spyOn(facultyListQuery, 'queryFacultyListWithCounts').mockRejectedValueOnce(failure)
       const warn = vi.spyOn(app.log, 'warn')
 
       await expect(list()).rejects.toBe(failure)
@@ -387,7 +398,7 @@ describe('createFacultyService through inject', () => {
     it('propagates non-PostgreSQL failures unchanged without logging a mapped warning', async () => {
       const warn = vi.spyOn(app.log, 'warn')
       const failure = new Error('Faculty query failed')
-      vi.spyOn(facultyRepository, 'findAndCount').mockRejectedValueOnce(failure)
+      vi.spyOn(facultyListQuery, 'queryFacultyListWithCounts').mockRejectedValueOnce(failure)
 
       await expect(list()).rejects.toBe(failure)
       expect(warn).not.toHaveBeenCalled()

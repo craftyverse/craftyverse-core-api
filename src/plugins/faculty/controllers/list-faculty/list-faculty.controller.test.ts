@@ -1,6 +1,16 @@
-import { facultyRepository, institutionRepository, locationRepository, userRepository } from '@/models/repositories'
+import {
+  courseRepository,
+  courseSubjectRepository,
+  facultyRepository,
+  institutionRepository,
+  locationRepository,
+  resourceRepository,
+  subjectRepository,
+  userRepository,
+} from '@/models/repositories'
 import accessTokenRouteLogging from '@/plugins/auth/hooks/auth.hook'
 import facultyPlugin from '@/plugins/faculty/faculty.routes'
+import * as facultyListQuery from '@/plugins/faculty/queries/list-faculty-query/list-faculty-query.query'
 import { decorateServices } from '@/services'
 import { CoreTypes } from '@craftyverse/types'
 import { Value } from '@sinclair/typebox/value'
@@ -74,7 +84,7 @@ describe('listFacultyController', () => {
     expect(ListFacultySchema.response).toEqual({ 200: CoreTypes.faculty.ListFacultyReplySchema })
   })
 
-  it('returns persisted faculties with relations and serialized timestamps', async () => {
+  it('returns shared-schema faculty DTOs with relations, counts, and serialized timestamps', async () => {
     const [saved] = await seed(['Engineering'])
     const response = await list()
 
@@ -89,8 +99,10 @@ describe('listFacultyController', () => {
       type: body.type,
       status: body.status,
       description: body.description,
-      institution: { id: body.institutionId, name: 'Crafty University', location: { city: 'Sydney' } },
+      institution: { id: body.institutionId, location: { city: 'Sydney' } },
       createdBy: { id: body.createdById, email: 'faculty-admin@example.com' },
+      subjectCount: 0,
+      resourceCount: 0,
       createdAt: saved!.createdAt.toISOString(),
       updatedAt: saved!.updatedAt.toISOString(),
       deletedAt: null,
@@ -108,6 +120,54 @@ describe('listFacultyController', () => {
     expect(response.statusCode).toBe(200)
     expect(response.json().data.map(({ name }: { name: string }) => name)).toEqual(names.slice(0, 20))
     expect(response.json().pagination).toEqual({ page: 1, pageSize: 20, total: 21, totalPages: 2 })
+  })
+
+  it('serializes distinct counts from shared subjects through the real service', async () => {
+    const [parent] = await seed(['Engineering'])
+    const courses = await courseRepository.save(
+      ['Computing', 'Mechanics'].map((name) =>
+        courseRepository.create({ ...body, name, type: 'course', facultyId: parent!.id }),
+      ),
+    )
+    const subject = await subjectRepository.save(
+      subjectRepository.create({
+        institutionId: body.institutionId,
+        createdById: body.createdById,
+        name: 'Statistics',
+        type: 'subject',
+        code: 'STAT',
+        status: 'active',
+      }),
+    )
+    await courseSubjectRepository.insert(
+      courses.map((course) => ({
+        courseId: course.id,
+        subjectId: subject.id,
+        institutionId: body.institutionId,
+      })),
+    )
+    await resourceRepository.save(
+      resourceRepository.create({
+        subjectId: subject.id,
+        ownerUserId: body.createdById,
+        title: 'Lecture notes',
+        resourceType: 'document',
+        status: 'active',
+        processingStatus: 'pending',
+      }),
+    )
+
+    const response = await list()
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json().data).toEqual([
+      expect.objectContaining({
+        id: parent!.id,
+        subjectCount: 1,
+        resourceCount: 1,
+      }),
+    ])
+    expect([...Value.Errors(CoreTypes.faculty.ListFacultyReplySchema, response.json())]).toEqual([])
   })
 
   it.each([
@@ -168,7 +228,7 @@ describe('listFacultyController', () => {
     '?pageSize=1.5',
     '?pageSize=abc',
   ])('rejects invalid pagination: %s', async (query) => {
-    const find = vi.spyOn(facultyRepository, 'findAndCount')
+    const find = vi.spyOn(facultyListQuery, 'queryFacultyListWithCounts')
     const response = await list(query)
 
     expect(response.statusCode).toBe(400)
@@ -177,7 +237,7 @@ describe('listFacultyController', () => {
   })
 
   it.each(['', 'Bearer invalid-token'])('rejects missing or invalid authorization: %s', async (authorization) => {
-    const find = vi.spyOn(facultyRepository, 'findAndCount')
+    const find = vi.spyOn(facultyListQuery, 'queryFacultyListWithCounts')
     const response = await app.inject({
       method: 'GET',
       url: `/faculty/${body.institutionId}`,
@@ -216,7 +276,7 @@ describe('listFacultyController', () => {
     { field: 'params', value: null },
   ])('logs and rejects missing $field ($value)', async ({ field, value }) => {
     const error = vi.spyOn(app.log, 'error')
-    const find = vi.spyOn(facultyRepository, 'findAndCount')
+    const find = vi.spyOn(facultyListQuery, 'queryFacultyListWithCounts')
     const request = {
       server: app,
       log: app.log,
