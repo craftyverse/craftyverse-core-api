@@ -1,7 +1,7 @@
 import { transformInstitution } from '@/dto/institution-response'
 import { transformUserReply } from '@/dto/user-response'
 import type { FacultyEntity } from '@/models/faculty.model'
-import type { FacultyListItem } from '@/plugins/faculty/queries/list-faculty-query/list-faculty-query.query'
+import type { FacultyListItem } from '@/plugins/faculty/queries/list-faculty-query/list-faculty.query'
 import type { CommonTypes, CoreTypes } from '@craftyverse/types'
 import createHttpError from 'http-errors'
 
@@ -27,6 +27,8 @@ export const transformFaculty = (faculty: FacultyEntity): CommonTypes.Faculty =>
     ...(faculty.description != null && { description: faculty.description }),
     status,
     institution: transformInstitution(faculty.institution),
+    ...(faculty.iconKey != null && { iconKey: faculty.iconKey }),
+    ...(faculty.colorKey != null && { colorKey: faculty.colorKey }),
     createdBy: transformUserReply(faculty.createdBy),
     createdAt: faculty.createdAt.toISOString(),
     updatedAt: faculty.updatedAt.toISOString(),

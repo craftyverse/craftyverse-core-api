@@ -13,7 +13,7 @@ import {
 } from '@/models/repositories'
 import type { SubjectEntity } from '@/models/subject.model'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { queryFacultyListWithCounts } from './list-faculty-query.query'
+import { queryFacultyListWithCounts } from './list-faculty.query'
 
 // test/setup.ts initializes and migrates the guarded test database.
 describe('queryFacultyListWithCounts', () => {

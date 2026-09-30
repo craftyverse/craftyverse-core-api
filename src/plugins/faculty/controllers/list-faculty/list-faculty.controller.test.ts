@@ -10,7 +10,7 @@ import {
 } from '@/models/repositories'
 import accessTokenRouteLogging from '@/plugins/auth/hooks/auth.hook'
 import facultyPlugin from '@/plugins/faculty/faculty.routes'
-import * as facultyListQuery from '@/plugins/faculty/queries/list-faculty-query/list-faculty-query.query'
+import * as facultyListQuery from '@/plugins/faculty/queries/list-faculty-query/list-faculty.query'
 import { decorateServices } from '@/services'
 import { CoreTypes } from '@craftyverse/types'
 import { Value } from '@sinclair/typebox/value'

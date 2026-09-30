@@ -1,6 +1,6 @@
 import { AppDataSource } from '@/db/data-source'
 import { facultyRepository, institutionRepository, locationRepository, userRepository } from '@/models/repositories'
-import * as facultyListQuery from '@/plugins/faculty/queries/list-faculty-query/list-faculty-query.query'
+import * as facultyListQuery from '@/plugins/faculty/queries/list-faculty-query/list-faculty.query'
 import { CoreTypes } from '@craftyverse/types'
 import { Value } from '@sinclair/typebox/value'
 import Fastify, { type FastifyInstance } from 'fastify'
@@ -219,6 +219,68 @@ describe('createFacultyService through inject', () => {
     expect(warn).not.toHaveBeenCalled()
     // Saving precedes reloading; a reload failure does not roll back the insert.
     await expect(facultyRepository.count()).resolves.toBe(1)
+  })
+
+  describe('updateFaculty', () => {
+    const update = (request: CoreTypes.faculty.UpdateFacultyRequest) =>
+      createFacultyService(app.log).updateFaculty(request)
+
+    it('updates the requested fields and returns the reloaded faculty DTO', async () => {
+      const created = await create()
+      const facultyId = created.json<CoreTypes.faculty.CreateFacultyReply>().id
+      const fields = {
+        name: 'Arts',
+        iconKey: 'palette',
+        colorKey: '#883AE1',
+      }
+
+      const result = await update({ facultyId, fields })
+
+      expect([...Value.Errors(CoreTypes.faculty.UpdateFacultyReplySchema, result)]).toEqual([])
+      expect(result).toMatchObject({
+        id: facultyId,
+        name: fields.name,
+        code: body.code,
+        iconKey: fields.iconKey,
+        colorKey: fields.colorKey,
+        institution: { id: body.institutionId },
+        createdBy: { id: body.createdById },
+      })
+      await expect(facultyRepository.findOneByOrFail({ id: facultyId })).resolves.toMatchObject(fields)
+    })
+
+    it('returns not found when the faculty does not exist', async () => {
+      await expect(
+        update({
+          facultyId: '00000000-0000-4000-8000-000000000000',
+          fields: { name: 'Arts' },
+        }),
+      ).rejects.toMatchObject({ statusCode: 404, message: 'Faculty not found' })
+    })
+
+    it('maps a duplicate faculty name to a conflict', async () => {
+      expect((await create()).statusCode).toBe(200)
+      const target = await create({ ...body, name: 'Arts', code: 'ART' })
+      const warn = vi.spyOn(app.log, 'warn')
+
+      await expect(
+        update({
+          facultyId: target.json<CoreTypes.faculty.CreateFacultyReply>().id,
+          fields: { name: body.name },
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 409,
+        code: 'FACULTY_NAME_CONFLICT',
+        message: 'A faculty with this name already exists at this institution',
+      })
+      expect(warn).toHaveBeenCalledExactlyOnceWith({
+        code: 'FACULTY_NAME_CONFLICT',
+        message: 'A faculty with this name already exists at this institution',
+      })
+      await expect(
+        facultyRepository.findOneByOrFail({ id: target.json<CoreTypes.faculty.CreateFacultyReply>().id }),
+      ).resolves.toMatchObject({ name: 'Arts' })
+    })
   })
 
   describe('listFaculties', () => {

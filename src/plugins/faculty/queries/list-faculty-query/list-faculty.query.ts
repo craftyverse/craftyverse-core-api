@@ -106,10 +106,10 @@ export const queryFacultyListWithCounts = async (args: { institutionId: string; 
     .select('totals.total', 'total')
     .addSelect(
       `COALESCE(
-      jsonb_agg(to_jsonb(page) ORDER BY page.name, page.id)
-        FILTER (WHERE page.id IS NOT NULL),
-      '[]'::jsonb
-    )`,
+        jsonb_agg(page ORDER BY page.name, page.id)
+          FILTER (WHERE page.id IS NOT NULL),
+        '[]'::jsonb
+      )`,
       'data',
     )
     .from(`(${totalFacultyCount.getQuery()})`, 'totals')
