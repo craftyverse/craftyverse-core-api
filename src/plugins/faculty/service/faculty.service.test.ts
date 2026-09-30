@@ -1,5 +1,6 @@
 import { AppDataSource } from '@/db/data-source'
 import { facultyRepository, institutionRepository, locationRepository, userRepository } from '@/models/repositories'
+import * as facultyListQuery from '@/plugins/faculty/queries/list-faculty-query/list-faculty.query'
 import { CoreTypes } from '@craftyverse/types'
 import { Value } from '@sinclair/typebox/value'
 import Fastify, { type FastifyInstance } from 'fastify'
@@ -220,6 +221,68 @@ describe('createFacultyService through inject', () => {
     await expect(facultyRepository.count()).resolves.toBe(1)
   })
 
+  describe('updateFaculty', () => {
+    const update = (request: CoreTypes.faculty.UpdateFacultyRequest) =>
+      createFacultyService(app.log).updateFaculty(request)
+
+    it('updates the requested fields and returns the reloaded faculty DTO', async () => {
+      const created = await create()
+      const facultyId = created.json<CoreTypes.faculty.CreateFacultyReply>().id
+      const fields = {
+        name: 'Arts',
+        iconKey: 'palette',
+        colorKey: '#883AE1',
+      }
+
+      const result = await update({ facultyId, fields })
+
+      expect([...Value.Errors(CoreTypes.faculty.UpdateFacultyReplySchema, result)]).toEqual([])
+      expect(result).toMatchObject({
+        id: facultyId,
+        name: fields.name,
+        code: body.code,
+        iconKey: fields.iconKey,
+        colorKey: fields.colorKey,
+        institution: { id: body.institutionId },
+        createdBy: { id: body.createdById },
+      })
+      await expect(facultyRepository.findOneByOrFail({ id: facultyId })).resolves.toMatchObject(fields)
+    })
+
+    it('returns not found when the faculty does not exist', async () => {
+      await expect(
+        update({
+          facultyId: '00000000-0000-4000-8000-000000000000',
+          fields: { name: 'Arts' },
+        }),
+      ).rejects.toMatchObject({ statusCode: 404, message: 'Faculty not found' })
+    })
+
+    it('maps a duplicate faculty name to a conflict', async () => {
+      expect((await create()).statusCode).toBe(200)
+      const target = await create({ ...body, name: 'Arts', code: 'ART' })
+      const warn = vi.spyOn(app.log, 'warn')
+
+      await expect(
+        update({
+          facultyId: target.json<CoreTypes.faculty.CreateFacultyReply>().id,
+          fields: { name: body.name },
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 409,
+        code: 'FACULTY_NAME_CONFLICT',
+        message: 'A faculty with this name already exists at this institution',
+      })
+      expect(warn).toHaveBeenCalledExactlyOnceWith({
+        code: 'FACULTY_NAME_CONFLICT',
+        message: 'A faculty with this name already exists at this institution',
+      })
+      await expect(
+        facultyRepository.findOneByOrFail({ id: target.json<CoreTypes.faculty.CreateFacultyReply>().id }),
+      ).resolves.toMatchObject({ name: 'Arts' })
+    })
+  })
+
   describe('listFaculties', () => {
     type ListArgs = Parameters<ReturnType<typeof createFacultyService>['listFaculties']>[0]
 
@@ -229,7 +292,7 @@ describe('createFacultyService through inject', () => {
     const seedFaculties = async (names: string[]) =>
       facultyRepository.save(names.map((name) => facultyRepository.create({ ...body, name })))
 
-    it('returns schema-valid DTOs with nested relations and serialized timestamps', async () => {
+    it('returns shared-schema faculty DTOs with relations, counts, and serialized timestamps', async () => {
       const [saved] = await seedFaculties(['Engineering'])
       const result = await list()
 
@@ -242,17 +305,27 @@ describe('createFacultyService through inject', () => {
         code: body.code,
         description: body.description,
         status: body.status,
-        institution: {
-          id: body.institutionId,
-          location: { city: 'Sydney', timezone: 'Australia/Sydney' },
-        },
+        institution: { id: body.institutionId, location: { city: 'Sydney' } },
         createdBy: { id: body.createdById, email: 'faculty-admin@example.com' },
+        subjectCount: 0,
+        resourceCount: 0,
         createdAt: saved!.createdAt.toISOString(),
         updatedAt: saved!.updatedAt.toISOString(),
         deletedAt: null,
       })
       expect(result.data[0]).not.toHaveProperty('institutionId')
       expect(result.data[0]).not.toHaveProperty('createdById')
+    })
+
+    it.each([1, 2])('uses one database round trip for page %i, including empty pages', async (page) => {
+      await seedFaculties(['Engineering'])
+      const logQuery = vi.spyOn(AppDataSource.logger, 'logQuery')
+
+      const result = await list({ page, pageSize: 1 })
+
+      expect(logQuery).toHaveBeenCalledTimes(1)
+      expect(result.data).toHaveLength(page === 1 ? 1 : 0)
+      expect(result.pagination.total).toBe(1)
     })
 
     it('defaults to page one with twenty results and counts all matches', async () => {
@@ -363,7 +436,7 @@ describe('createFacultyService through inject', () => {
         [],
         Object.assign(new Error('Database transaction failed'), { code: driverCode }),
       )
-      vi.spyOn(facultyRepository, 'findAndCount').mockRejectedValueOnce(failure)
+      vi.spyOn(facultyListQuery, 'queryFacultyListWithCounts').mockRejectedValueOnce(failure)
       const warn = vi.spyOn(app.log, 'warn')
       const message = 'The operation could not be completed; please retry'
 
@@ -377,7 +450,7 @@ describe('createFacultyService through inject', () => {
         [],
         Object.assign(new Error('Database connection lost'), { code: '08006' }),
       )
-      vi.spyOn(facultyRepository, 'findAndCount').mockRejectedValueOnce(failure)
+      vi.spyOn(facultyListQuery, 'queryFacultyListWithCounts').mockRejectedValueOnce(failure)
       const warn = vi.spyOn(app.log, 'warn')
 
       await expect(list()).rejects.toBe(failure)
@@ -387,7 +460,7 @@ describe('createFacultyService through inject', () => {
     it('propagates non-PostgreSQL failures unchanged without logging a mapped warning', async () => {
       const warn = vi.spyOn(app.log, 'warn')
       const failure = new Error('Faculty query failed')
-      vi.spyOn(facultyRepository, 'findAndCount').mockRejectedValueOnce(failure)
+      vi.spyOn(facultyListQuery, 'queryFacultyListWithCounts').mockRejectedValueOnce(failure)
 
       await expect(list()).rejects.toBe(failure)
       expect(warn).not.toHaveBeenCalled()

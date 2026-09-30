@@ -1,12 +1,11 @@
-import { CourseEntity } from '@/models/course.model'
+import { CourseSubjectEntity } from '@/models/course-subject.model'
 import { InstitutionEntity } from '@/models/institution.model'
 import { TimestampEntity } from '@/models/timestamp.model'
 import { UserEntity } from '@/models/users.model'
-import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm'
+import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, Unique } from 'typeorm'
 
 @Entity({ name: 'subject' })
-@Index('UQ_subject_active_course_name', { synchronize: false })
-@Index('IDX_subject_course_institution', ['courseId', 'institutionId'])
+@Unique('UQ_subject_id_institution_id', ['id', 'institutionId'])
 export class SubjectEntity extends TimestampEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string
@@ -19,15 +18,8 @@ export class SubjectEntity extends TimestampEntity {
   @JoinColumn({ name: 'institution_id', referencedColumnName: 'id' })
   institution!: InstitutionEntity
 
-  @Column({ name: 'course_id', type: 'uuid', nullable: false })
-  courseId!: string
-
-  @ManyToOne(() => CourseEntity, { nullable: false })
-  @JoinColumn([
-    { name: 'course_id', referencedColumnName: 'id' },
-    { name: 'institution_id', referencedColumnName: 'institutionId' },
-  ])
-  course!: CourseEntity
+  @OneToMany(() => CourseSubjectEntity, (membership) => membership.subject)
+  courseSubjects!: CourseSubjectEntity[]
 
   @Index('IDX_subject_created_by')
   @Column({ name: 'created_by', type: 'uuid', nullable: false })

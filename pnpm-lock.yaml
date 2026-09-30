@@ -24,8 +24,8 @@ importers:
         specifier: ^3.1140.0
         version: 3.1140.0
       '@craftyverse/types':
-        specifier: ^0.2.20
-        version: 0.2.20
+        specifier: ^0.2.27
+        version: 0.2.27
       '@fastify/autoload':
         specifier: ^6.3.1
         version: 6.5.0
@@ -277,8 +277,8 @@ packages:
   '@cacheable/utils@2.5.0':
     resolution: {integrity: sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA==}
 
-  '@craftyverse/types@0.2.20':
-    resolution: {integrity: sha512-hZxzxZX3L/p7PiaREyS9DJ32Oyci+3IC+OdDujqaIHvzFyrbNxUHxsoy4cA/ng2BuXqTVqO+YA8Y7WljK12Ong==}
+  '@craftyverse/types@0.2.27':
+    resolution: {integrity: sha512-BM+zG39/xXcyBXvi680gvs8HrBQPmNT6H9sqn6RgHi5MwR0ygy6YfUjPr0NUfQpsdDKRHhm5nBNgNcD4acsNdA==}
 
   '@epic-web/invariant@1.0.0':
     resolution: {integrity: sha512-lrTPqgvfFQtR/eY/qkIzp98OGdNJu0m5ji3q/nJI8v3SXkRKEnWiOxMmbvcSoAIzv/cGiuvRy57k4suKQSAdwA==}
@@ -1935,8 +1935,8 @@ packages:
     engines: {node: '>=14.17'}
     hasBin: true
 
-  undici-types@6.28.1:
-    resolution: {integrity: sha512-8sc9COfigHECtZwvbJdkTu3zy+U4HHmJVceTSl8T+RSWBCupR+6SGzWf+hUoklc3DxBUBzGbTQzYBFLpafwLOw==}
+  undici-types@6.29.0:
+    resolution: {integrity: sha512-yzE4aF6qGj7fE8lu8fE8LonY07kmMXs20QR1bG3JGJ+jXrVTLtgUBieEr74AQRChYyqHrhJm9IktT337qOQhng==}
 
   undici-types@7.24.6:
     resolution: {integrity: sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg==}
@@ -2353,7 +2353,7 @@ snapshots:
       hashery: 1.5.1
       keyv: 5.6.0
 
-  '@craftyverse/types@0.2.20':
+  '@craftyverse/types@0.2.27':
     dependencies:
       '@sinclair/typebox': 0.34.52
 
@@ -2901,7 +2901,7 @@ snapshots:
   auth0@4.37.1:
     dependencies:
       jose: 4.15.9
-      undici-types: 6.28.1
+      undici-types: 6.29.0
       uuid: 11.1.1
 
   auth0@5.14.1:
@@ -3876,7 +3876,7 @@ snapshots:
 
   typescript@6.0.3: {}
 
-  undici-types@6.28.1: {}
+  undici-types@6.29.0: {}
 
   undici-types@7.24.6: {}
 

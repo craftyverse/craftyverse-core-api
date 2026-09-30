@@ -31,5 +31,6 @@ export const AppDataSource = new DataSource({
   url: databaseUrl,
   entities: [path.resolve(dataSourceDirectory, `../**/*.model.${sourceExtension}`)],
   migrations: [path.resolve(dataSourceDirectory, `migrations/*.${sourceExtension}`)],
+  migrationsTransactionMode: 'each',
   synchronize: false,
 })
