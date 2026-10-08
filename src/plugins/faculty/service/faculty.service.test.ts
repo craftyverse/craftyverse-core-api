@@ -1,10 +1,10 @@
 import { AppDataSource } from '@/db/data-source'
 import { facultyRepository, institutionRepository, locationRepository, userRepository } from '@/models/repositories'
 import * as facultyListQuery from '@/plugins/faculty/queries/list-faculty-query/list-faculty.query'
-import { CoreTypes } from '@craftyverse/types'
+import { CommonTypes, CoreTypes } from '@craftyverse/types'
 import { Value } from '@sinclair/typebox/value'
 import Fastify, { type FastifyInstance } from 'fastify'
-import { QueryFailedError } from 'typeorm'
+import { EntityNotFoundError, QueryFailedError } from 'typeorm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFacultyService } from './faculty.service'
 
@@ -219,6 +219,128 @@ describe('createFacultyService through inject', () => {
     expect(warn).not.toHaveBeenCalled()
     // Saving precedes reloading; a reload failure does not roll back the insert.
     await expect(facultyRepository.count()).resolves.toBe(1)
+  })
+
+  describe('retrieveFaculty', () => {
+    const retrieve = (id: string) => createFacultyService(app.log).retrieveFaculty(id)
+    const seedFaculty = (fields: object = {}) =>
+      facultyRepository.save(facultyRepository.create({ ...body, ...fields }))
+
+    it('retrieves the requested faculty with relations and serialized timestamps', async () => {
+      await seedFaculty({ name: 'Arts', code: 'ART' })
+      const saved = await seedFaculty({ iconKey: 'building', colorKey: '#883AE1' })
+      const error = vi.spyOn(app.log, 'error')
+      const warn = vi.spyOn(app.log, 'warn')
+
+      const result = await retrieve(saved.id)
+
+      expect([...Value.Errors(CommonTypes.FacultySchema, result)]).toEqual([])
+      expect(result).toMatchObject({
+        id: saved.id,
+        name: body.name,
+        code: body.code,
+        type: body.type,
+        status: body.status,
+        description: body.description,
+        iconKey: 'building',
+        colorKey: '#883AE1',
+        institution: {
+          id: body.institutionId,
+          name: 'Crafty University',
+          location: { city: 'Sydney', timezone: 'Australia/Sydney' },
+        },
+        createdBy: { id: body.createdById, email: 'faculty-admin@example.com', role: 'platform-admin' },
+        createdAt: saved.createdAt.toISOString(),
+        updatedAt: saved.updatedAt.toISOString(),
+        deletedAt: null,
+      })
+      expect(result).not.toHaveProperty('institutionId')
+      expect(result).not.toHaveProperty('createdById')
+      expect(error).not.toHaveBeenCalled()
+      expect(warn).not.toHaveBeenCalled()
+    })
+
+    it.each(['draft', 'approved', 'rejected', 'cancelled', 'pending_review', 'active'])(
+      'returns a faculty with status %s',
+      async (status) => {
+        const saved = await seedFaculty({ status })
+
+        const result = await retrieve(saved.id)
+
+        expect(result.status).toBe(status)
+        expect(Value.Check(CommonTypes.FacultySchema, result)).toBe(true)
+      },
+    )
+
+    it('omits nullable description, icon, and color from the response', async () => {
+      delete body.description
+      const saved = await seedFaculty()
+
+      const result = await retrieve(saved.id)
+
+      expect(result).not.toHaveProperty('description')
+      expect(result).not.toHaveProperty('iconKey')
+      expect(result).not.toHaveProperty('colorKey')
+      expect(Value.Check(CommonTypes.FacultySchema, result)).toBe(true)
+    })
+
+    it('preserves an empty description', async () => {
+      const saved = await seedFaculty({ description: '' })
+
+      expect((await retrieve(saved.id)).description).toBe('')
+    })
+
+    it.each(['', undefined, null])('rejects missing ID %j and logs the error', async (id) => {
+      const error = vi.spyOn(app.log, 'error')
+      const warn = vi.spyOn(app.log, 'warn')
+      const message = 'no valid faculty id provided'
+
+      // Exercise callers that bypass the TypeScript signature.
+      await expect(retrieve(id as string)).rejects.toMatchObject({ statusCode: 400, message })
+
+      expect(error).toHaveBeenCalledExactlyOnceWith(message)
+      expect(warn).not.toHaveBeenCalled()
+    })
+
+    it.each(['invalid-uuid', ' '])('maps invalid UUID %j to bad request', async (id) => {
+      const warn = vi.spyOn(app.log, 'warn')
+      const message = 'A supplied value has an invalid format'
+
+      await expect(retrieve(id)).rejects.toMatchObject({
+        statusCode: 400,
+        code: 'INVALID_VALUE_FORMAT',
+        message,
+        cause: expect.any(QueryFailedError),
+      })
+      expect(warn).toHaveBeenCalledExactlyOnceWith({ code: 'INVALID_VALUE_FORMAT', message })
+    })
+
+    it('propagates the repository not-found error for an unknown ID', async () => {
+      const warn = vi.spyOn(app.log, 'warn')
+
+      await expect(retrieve('00000000-0000-4000-8000-000000000000')).rejects.toBeInstanceOf(EntityNotFoundError)
+
+      expect(warn).not.toHaveBeenCalled()
+    })
+
+    it('excludes soft-deleted faculties', async () => {
+      const saved = await seedFaculty()
+      await facultyRepository.softDelete(saved.id)
+
+      await expect(retrieve(saved.id)).rejects.toBeInstanceOf(EntityNotFoundError)
+      await expect(facultyRepository.count({ withDeleted: true })).resolves.toBe(1)
+    })
+
+    it('propagates DTO validation failures without logging a mapped warning', async () => {
+      const saved = await seedFaculty({ status: 'invalid-status' })
+      const warn = vi.spyOn(app.log, 'warn')
+
+      await expect(retrieve(saved.id)).rejects.toMatchObject({
+        statusCode: 500,
+        message: 'Faculty has an invalid status',
+      })
+      expect(warn).not.toHaveBeenCalled()
+    })
   })
 
   describe('updateFaculty', () => {

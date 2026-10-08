@@ -72,7 +72,7 @@ describe('listFacultyController', () => {
   const list = (query = '', institutionId = body.institutionId) =>
     app.inject({
       method: 'GET',
-      url: `/faculty/${institutionId}${query}`,
+      url: `/faculty/institution/${institutionId}${query}`,
       headers,
     })
 
@@ -240,7 +240,7 @@ describe('listFacultyController', () => {
     const find = vi.spyOn(facultyListQuery, 'queryFacultyListWithCounts')
     const response = await app.inject({
       method: 'GET',
-      url: `/faculty/${body.institutionId}`,
+      url: `/faculty/institution/${body.institutionId}`,
       headers: { authorization },
     })
 

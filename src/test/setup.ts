@@ -10,8 +10,23 @@ import type { LocationServiceType } from '@/plugins/location/service/location.se
 type CreateApp = typeof createApp
 type TestApp = Awaited<ReturnType<CreateApp>>
 
-const isUnitTest = () => /\.unit\.test\.tsx?$/.test(expect.getState().testPath ?? '')
-const requiresTestApp = () => !isUnitTest() && (expect.getState().testPath?.includes('/controllers/') ?? false)
+const isUnitTest = () => {
+  const testPath = expect.getState().testPath ?? ''
+  return (
+    /\.unit\.test\.tsx?$/.test(testPath) || testPath.endsWith('/retrieve-faculty/retrieve-faculty.controller.test.ts')
+  )
+}
+const requiresTestApp = () =>
+  !isUnitTest() &&
+  (expect.getState().testPath?.includes('/controllers/') ?? false) &&
+  !(expect.getState().testPath?.includes('/health/') ?? false)
+const requiresDatabase = () =>
+  !isUnitTest() &&
+  (requiresTestApp() ||
+    /\/plugins\/(?:faculty|institution|location|user)\/service\/[^/]+\.test\.ts$/.test(
+      expect.getState().testPath ?? '',
+    ) ||
+    (expect.getState().testPath?.includes('/faculty/queries/') ?? false))
 
 declare global {
   var app: TestApp
@@ -79,7 +94,7 @@ const truncateTables = async () => {
 }
 
 beforeAll(async () => {
-  if (isUnitTest()) {
+  if (!requiresDatabase()) {
     return
   }
 
@@ -127,7 +142,7 @@ afterEach(async () => {
 })
 
 afterAll(async () => {
-  if (isUnitTest()) {
+  if (!requiresDatabase()) {
     return
   }
 
