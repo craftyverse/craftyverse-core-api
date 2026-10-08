@@ -14,6 +14,7 @@ export interface FacultyServiceType {
     param: CoreTypes.faculty.ListFacultyParam
   }) => Promise<CoreTypes.faculty.ListFacultyReply>
   updateFaculty: (request: CoreTypes.faculty.UpdateFacultyRequest) => Promise<CoreTypes.faculty.UpdateFacultyReply>
+  retrieveFaculty: (id: string) => Promise<CommonTypes.Faculty>
 }
 
 export const createFacultyService = (logger: FastifyBaseLogger): FacultyServiceType => {
@@ -78,9 +79,28 @@ export const createFacultyService = (logger: FastifyBaseLogger): FacultyServiceT
     }
   }
 
+  const retrieveFaculty: FacultyServiceType['retrieveFaculty'] = async (id) => {
+    if (!id) {
+      const message = 'no valid faculty id provided'
+      logger.error(message)
+      throw createHttpError.BadRequest(message)
+    }
+    try {
+      const response = await facultyRepository.findOneOrFail({
+        where: { id },
+        relations: { institution: { location: true }, createdBy: true },
+      })
+
+      return transformFaculty(response)
+    } catch (error) {
+      return throwPostgresHttpError(error, logger, FACULTY_CONSTRAINT_MAP)
+    }
+  }
+
   return {
     createFaculty,
     listFaculties,
     updateFaculty,
+    retrieveFaculty,
   }
 }

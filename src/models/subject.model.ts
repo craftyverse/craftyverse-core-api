@@ -35,7 +35,7 @@ export class SubjectEntity extends TimestampEntity {
   @Column({ name: 'name', type: 'varchar', length: 256, nullable: false })
   name!: string
 
-  @Column({ name: 'code', type: 'varchar', length: 10, nullable: false })
+  @Column({ name: 'code', type: 'varchar', length: 32, nullable: false })
   code!: string
 
   @Column({ name: 'abbreviated_name', type: 'varchar', length: 256, nullable: true })
@@ -49,14 +49,6 @@ export class SubjectEntity extends TimestampEntity {
 
   @Column({ name: 'brand_image_asset_id', type: 'varchar', length: 256, nullable: true })
   brandImageAssetId?: string
-
-  @Index('IDX_subject_coordinator_id')
-  @Column({ name: 'coordinator_id', type: 'uuid', nullable: true })
-  coordinatorId?: string
-
-  @ManyToOne(() => UserEntity, { nullable: true })
-  @JoinColumn({ name: 'coordinator_id', referencedColumnName: 'id' })
-  coordinator?: UserEntity
 
   @Column({ name: 'status', type: 'varchar', length: 50, nullable: false })
   status!: string

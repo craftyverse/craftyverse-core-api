@@ -20,6 +20,7 @@ describe('queryFacultyListWithCounts', () => {
   let institutionId: string
   let otherInstitutionId: string
   let createdById: string
+  let subjectSequence: number
 
   const truncateFixtures = async () => {
     await AppDataSource.query('TRUNCATE TABLE "faculty", "institution", "location", "users" RESTART IDENTITY CASCADE')
@@ -27,6 +28,7 @@ describe('queryFacultyListWithCounts', () => {
 
   beforeEach(async () => {
     await truncateFixtures()
+    subjectSequence = 0
     const location = await locationRepository.save(
       locationRepository.create({
         addressLine1: '1 Learning Lane',
@@ -90,7 +92,7 @@ describe('queryFacultyListWithCounts', () => {
         institutionId: parent.institutionId,
         createdById,
         type: 'subject',
-        code: 'SUB',
+        code: `SUB-${++subjectSequence}`,
         status: 'active',
       }),
     )
