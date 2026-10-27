@@ -18,9 +18,9 @@ import type { FastifyInstance } from 'fastify'
 
 export const facultyRoutes = (fastify: FastifyInstance) => {
   fastify.post('/', CreateFacultyRouteOptions, createFacultyController)
+  fastify.patch('/', UpdateFacultyRouteOptions, updateFacultyController)
   fastify.get('/institution/:institutionId', ListFacultyRouteOptions, listFacultyController)
   fastify.get('/:facultyId', RetrieveFacultyRouteOptions, retrieveFacultyController)
-  fastify.patch('/', UpdateFacultyRouteOptions, updateFacultyController)
 }
 
 export default async function (fastify: FastifyInstance) {

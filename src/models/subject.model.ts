@@ -1,4 +1,5 @@
 import { CourseSubjectEntity } from '@/models/course-subject.model'
+import { FacultyEntity } from '@/models/faculty.model'
 import { InstitutionEntity } from '@/models/institution.model'
 import { TimestampEntity } from '@/models/timestamp.model'
 import { UserEntity } from '@/models/users.model'
@@ -28,6 +29,24 @@ export class SubjectEntity extends TimestampEntity {
   @ManyToOne(() => UserEntity, { nullable: false })
   @JoinColumn({ name: 'created_by', referencedColumnName: 'id' })
   createdBy!: UserEntity
+
+  @Column({ name: 'owning_faculty_id', type: 'uuid', nullable: true })
+  owningFacultyId?: string
+
+  @ManyToOne(() => FacultyEntity, { nullable: true })
+  @JoinColumn([
+    {
+      name: 'owning_faculty_id',
+      referencedColumnName: 'id',
+      foreignKeyConstraintName: 'owning_faculty_institution_fk',
+    },
+    {
+      name: 'institution_id',
+      referencedColumnName: 'institutionId',
+      foreignKeyConstraintName: 'owning_faculty_institution_fk',
+    },
+  ])
+  owningFaculty?: FacultyEntity
 
   @Column({ name: 'type', type: 'varchar', length: 20, nullable: false })
   type!: string
