@@ -23,7 +23,8 @@ const requiresTestApp = () =>
 const requiresDatabase = () =>
   !isUnitTest() &&
   (requiresTestApp() ||
-    /\/plugins\/(?:faculty|institution|location|user)\/service\/[^/]+\.test\.ts$/.test(
+    (expect.getState().testPath?.includes('/subject/controller/') ?? false) ||
+    /\/plugins\/(?:faculty|institution|location|subject|user)\/service\/[^/]+\.test\.ts$/.test(
       expect.getState().testPath ?? '',
     ) ||
     (expect.getState().testPath?.includes('/faculty/queries/') ?? false))

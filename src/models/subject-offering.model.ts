@@ -1,8 +1,9 @@
 import { AcademicPeriodEntity } from '@/models/academic-period.model'
 import { InstitutionEntity } from '@/models/institution.model'
 import { SubjectEntity } from '@/models/subject.model'
+import { SubjectOfferingStaffEntity } from '@/models/subject-offering-staff.model'
 import { TimestampEntity } from '@/models/timestamp.model'
-import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from 'typeorm'
+import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, Unique } from 'typeorm'
 
 @Entity({ name: 'subject_offering' })
 @Unique('UQ_subject_offering_id_institution_id', ['id', 'institutionId'])
@@ -33,6 +34,9 @@ export class SubjectOfferingEntity extends TimestampEntity {
 
   @Column({ name: 'status', type: 'varchar', length: 50, nullable: false })
   status!: string
+
+  @OneToMany(() => SubjectOfferingStaffEntity, (staff) => staff.subjectOffering)
+  staff!: SubjectOfferingStaffEntity[]
 
   @ManyToOne(() => SubjectEntity, { nullable: false })
   @JoinColumn([

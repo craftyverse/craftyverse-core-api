@@ -7,6 +7,8 @@ import { buildFacultyService } from '@/plugins/faculty/service'
 import type { FacultyServiceType } from '@/plugins/faculty/service/faculty.service'
 import { buildInstitutionService, type InstitutionServiceType } from '@/plugins/institution/service'
 import { buildLocationService, type LocationServiceType } from '@/plugins/location/service'
+import { buildSubjectService } from '@/plugins/subject/service'
+import type { SubjectServiceType } from '@/plugins/subject/service/subject.service'
 import { buildUserService, type UserServiceType } from '@/plugins/user/service'
 import type { FastifyBaseLogger, FastifyInstance, FastifyRequest } from 'fastify'
 
@@ -20,6 +22,7 @@ export type ServiceFactories = {
   location: (logger: FastifyBaseLogger) => LocationServiceType
   institution: (logger: FastifyBaseLogger) => InstitutionServiceType
   faculty: (logger: FastifyBaseLogger) => FacultyServiceType
+  subject: (logger: FastifyBaseLogger) => SubjectServiceType
 }
 
 export type ServiceOverrides = Partial<ServiceFactories>
@@ -34,6 +37,7 @@ export type RequestServices = {
   location: LocationServiceType
   institution: InstitutionServiceType
   faculty: FacultyServiceType
+  subject: SubjectServiceType
 }
 
 const buildServiceFactories = (overrides: ServiceOverrides = {}): ServiceFactories => ({
@@ -46,6 +50,7 @@ const buildServiceFactories = (overrides: ServiceOverrides = {}): ServiceFactori
   location: buildLocationService,
   institution: buildInstitutionService,
   faculty: buildFacultyService,
+  subject: buildSubjectService,
   ...overrides,
 })
 
@@ -63,4 +68,5 @@ export const getRequestServices = (request: FastifyRequest): RequestServices => 
   location: request.server.services.location(request.log),
   institution: request.server.services.institution(request.log),
   faculty: request.server.services.faculty(request.log),
+  subject: request.server.services.subject(request.log),
 })

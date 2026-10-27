@@ -6,8 +6,9 @@ import { InstitutionMemberEntity } from '@/models/institution-member.model'
 import { InstitutionEntity } from '@/models/institution.model'
 import { LocationEntity } from '@/models/location.model'
 import { ResourceEntity } from '@/models/resource.model'
+import { SubjectCollectionEntity } from '@/models/subject-collection.model'
 import { SubjectEntity } from '@/models/subject.model'
-import type { UserEntity } from '@/models/users.model'
+import { UserEntity } from '@/models/users.model'
 
 export const userRepository = AppDataSource.getRepository<UserEntity>('UserEntity')
 export const locationRepository = AppDataSource.getRepository<LocationEntity>('LocationEntity')
@@ -19,3 +20,5 @@ export const courseRepository = AppDataSource.getRepository<CourseEntity>('Cours
 export const subjectRepository = AppDataSource.getRepository<SubjectEntity>('SubjectEntity')
 export const resourceRepository = AppDataSource.getRepository<ResourceEntity>('ResourceEntity')
 export const courseSubjectRepository = AppDataSource.getRepository<CourseSubjectEntity>('CourseSubjectEntity')
+export const subjectCollectionRepository =
+  AppDataSource.getRepository<SubjectCollectionEntity>('SubjectCollectionEntity')

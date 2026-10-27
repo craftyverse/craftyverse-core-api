@@ -23,7 +23,7 @@ export class SubjectOfferingStaffEntity extends TimestampEntity {
   @Column({ name: 'subject_offering_id', type: 'uuid', nullable: false })
   subjectOfferingId!: string
 
-  @ManyToOne(() => SubjectOfferingEntity, { nullable: false })
+  @ManyToOne(() => SubjectOfferingEntity, (offering) => offering.staff, { nullable: false })
   @JoinColumn([
     {
       name: 'subject_offering_id',
