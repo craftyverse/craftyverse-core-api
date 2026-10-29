@@ -1,4 +1,5 @@
 import { AppDataSource } from '@/db/data-source'
+import type { AcademicPeriodEntity } from '@/models/academic-period.model'
 import {
   facultyRepository,
   institutionRepository,
@@ -8,6 +9,7 @@ import {
   subjectRepository,
   userRepository,
 } from '@/models/repositories'
+import type { SubjectOfferingEntity } from '@/models/subject-offering.model'
 import type { SubjectEntity } from '@/models/subject.model'
 import { CoreTypes } from '@craftyverse/types'
 import { Value } from '@sinclair/typebox/value'
@@ -344,6 +346,227 @@ describe('createSubjectService', () => {
         })
       },
     )
+  })
+
+  describe('retrieveSubject', () => {
+    const offeringRepository = AppDataSource.getRepository<SubjectOfferingEntity>('SubjectOfferingEntity')
+    const periodRepository = AppDataSource.getRepository<AcademicPeriodEntity>('AcademicPeriodEntity')
+    const overviewSchema = CoreTypes.subject.RetireveSubjectReplySchema
+
+    const createOffering = async (subjectId: string, code = 'COMP101-S1') => {
+      const period = await periodRepository.save(
+        periodRepository.create({
+          institutionId: body.institutionId,
+          name: 'Semester 1',
+          startsOn: new Date('2026-02-01T00:00:00Z'),
+          endsOn: new Date('2026-06-01T00:00:00Z'),
+        }),
+      )
+      return offeringRepository.save(
+        offeringRepository.create({
+          institutionId: body.institutionId,
+          subjectId,
+          academicPeriodId: period.id,
+          code,
+          status: 'active',
+        }),
+      )
+    }
+
+    const createResource = async (subjectId: string, subjectOfferingId?: string) =>
+      resourceRepository.save(
+        resourceRepository.create({
+          subjectId,
+          ownerUserId: body.createdById,
+          title: 'Study notes',
+          resourceType: 'document',
+          visibility: 'public',
+          status: 'active',
+          processingStatus: 'ready',
+          ...(subjectOfferingId !== undefined && { subjectOfferingId }),
+        }),
+      )
+
+    it('returns the real DTO with nested relations, serialized timestamps, and only shared resources', async () => {
+      const subject = await subjectRepository.save(subjectRepository.create(body))
+      const offering = await createOffering(subject.id)
+      const period = await periodRepository.findOneByOrFail({ id: offering.academicPeriodId })
+      const shared = await createResource(subject.id)
+      const processedAt = new Date('2026-10-01T00:00:00Z')
+      await resourceRepository.update(shared.id, {
+        description: 'Exam preparation',
+        sizeBytes: '9007199254740993',
+        processedAt,
+        metadata: { pages: 12 },
+      })
+      const offeringResource = await createResource(subject.id, offering.id)
+      const other = await subjectRepository.save(subjectRepository.create({ ...body, code: 'OTHER101' }))
+      await createOffering(other.id, 'OTHER101-S1')
+      await createResource(other.id)
+
+      const result = await service.retrieveSubject({ subjectId: subject.id })
+
+      expect([...Value.Errors(overviewSchema, result)]).toEqual([])
+      expect(result.subject).toMatchObject({
+        id: subject.id,
+        name: body.name,
+        code: body.code,
+        description: body.description,
+        abbreviatedName: body.abbreviatedName,
+        themeColor: body.themeColor,
+        brandImageAssetId: body.brandImageAssetId,
+        createdBy: { id: body.createdById },
+        owningFaculty: {
+          id: body.owningFacultyId,
+          createdBy: { id: body.createdById },
+          institution: { id: body.institutionId, location: { city: 'Sydney' } },
+        },
+        creationInfo: {
+          createdAt: subject.createdAt.toISOString(),
+          updatedAt: subject.updatedAt.toISOString(),
+          deletedAt: null,
+        },
+      })
+      expect(result.recentOfferings).toEqual([
+        {
+          id: offering.id,
+          institutionId: body.institutionId,
+          subjectId: subject.id,
+          academicPeriodId: period.id,
+          code: offering.code,
+          status: offering.status,
+          TimestampSchema: {
+            createdAt: offering.createdAt.toISOString(),
+            updatedAt: offering.updatedAt.toISOString(),
+            deletedAt: null,
+          },
+          academicPeriod: {
+            id: period.id,
+            institutionId: body.institutionId,
+            name: period.name,
+            startsOn: period.startsOn!.toISOString(),
+            endsOn: period.endsOn!.toISOString(),
+            TimestampSchema: {
+              createdAt: period.createdAt.toISOString(),
+              updatedAt: period.updatedAt.toISOString(),
+              deletedAt: null,
+            },
+          },
+        },
+      ])
+      expect(result.sharedResources).toHaveLength(1)
+      expect(result.sharedResources?.[0]).toMatchObject({
+        id: shared.id,
+        subjectId: subject.id,
+        ownerUserId: body.createdById,
+        title: shared.title,
+        description: 'Exam preparation',
+        sizeBytes: '9007199254740993',
+        processedAt: processedAt.toISOString(),
+        metadata: { pages: 12 },
+        visibility: 'public',
+        resourceType: 'document',
+        status: 'active',
+        processingStatus: 'ready',
+        processingGeneration: 0,
+        TimestampSchema: { createdAt: shared.createdAt.toISOString(), updatedAt: expect.any(String), deletedAt: null },
+      })
+      expect(result.sharedResources?.map((resource) => resource.id)).not.toContain(offeringResource.id)
+      for (const field of ['offerings', 'resources', 'institutionId', 'createdById', 'createdAt']) {
+        expect(result.subject).not.toHaveProperty(field)
+      }
+      for (const field of ['subject', 'staff', 'institution'])
+        expect(result.recentOfferings?.[0]).not.toHaveProperty(field)
+      for (const field of ['subjectOfferingId', 'subject', 'ownerUser', 'createdAt', 'storageKey']) {
+        expect(result.sharedResources?.[0]).not.toHaveProperty(field)
+      }
+    })
+
+    it('returns empty arrays and omits null optional subject fields when there are no related records', async () => {
+      const input = { ...body }
+      delete input.description
+      delete input.abbreviatedName
+      delete input.themeColor
+      delete input.brandImageAssetId
+      const subject = await subjectRepository.save(subjectRepository.create(input))
+      const result = await service.retrieveSubject({ subjectId: subject.id })
+      expect(result.recentOfferings).toEqual([])
+      expect(result.sharedResources).toEqual([])
+      for (const field of ['description', 'abbreviatedName', 'themeColor', 'brandImageAssetId']) {
+        expect(result.subject).not.toHaveProperty(field)
+      }
+      expect([...Value.Errors(overviewSchema, result)]).toEqual([])
+    })
+
+    it('returns the ten newest offerings and shared resources after joined rows are hydrated', async () => {
+      const subject = await subjectRepository.save(subjectRepository.create(body))
+      const offeringIds: string[] = []
+      const resourceIds: string[] = []
+      for (let index = 0; index < 12; index++) {
+        const offering = await createOffering(subject.id, `COMP101-${index}`)
+        const resource = await createResource(subject.id)
+        const createdAt = new Date(Date.UTC(2026, 9, index + 1))
+        await offeringRepository.update(offering.id, { createdAt })
+        await resourceRepository.update(resource.id, { createdAt })
+        offeringIds.push(offering.id)
+        resourceIds.push(resource.id)
+      }
+
+      const result = await service.retrieveSubject({ subjectId: subject.id })
+      expect(result.recentOfferings?.map((offering) => offering.id)).toEqual(offeringIds.slice(2).reverse())
+      expect(result.sharedResources?.map((resource) => resource.id)).toEqual(resourceIds.slice(2).reverse())
+      expect([...Value.Errors(overviewSchema, result)]).toEqual([])
+    })
+
+    it('excludes soft-deleted offerings and resources while keeping the subject', async () => {
+      const subject = await subjectRepository.save(subjectRepository.create(body))
+      const offering = await createOffering(subject.id)
+      const resource = await createResource(subject.id)
+      await offeringRepository.softDelete(offering.id)
+      await resourceRepository.softDelete(resource.id)
+      const result = await service.retrieveSubject({ subjectId: subject.id })
+      expect(result.subject.id).toBe(subject.id)
+      expect(result.recentOfferings).toEqual([])
+      expect(result.sharedResources).toEqual([])
+      expect([...Value.Errors(overviewSchema, result)]).toEqual([])
+    })
+
+    it('returns 404 for a missing subject', async () => {
+      await expect(
+        service.retrieveSubject({ subjectId: '00000000-0000-0000-0000-000000000000' }),
+      ).rejects.toMatchObject({
+        statusCode: 404,
+        message: 'No subjects found',
+      })
+    })
+
+    it('returns 404 for a soft-deleted subject', async () => {
+      const subject = await subjectRepository.save(subjectRepository.create(body))
+      await subjectRepository.softDelete(subject.id)
+      await expect(service.retrieveSubject({ subjectId: subject.id })).rejects.toMatchObject({
+        statusCode: 404,
+        message: 'No subjects found',
+      })
+    })
+
+    it('maps an invalid subject UUID to a bad request', async () => {
+      await expect(service.retrieveSubject({ subjectId: 'invalid' })).rejects.toMatchObject({
+        statusCode: 400,
+        code: 'INVALID_VALUE_FORMAT',
+        cause: expect.any(QueryFailedError),
+      })
+    })
+
+    it('propagates errors from the real subject DTO', async () => {
+      const subject = await subjectRepository.save(subjectRepository.create(body))
+      await userRepository.update(body.createdById, { role: 'invalid-role' })
+      const warn = vi.spyOn(logger, 'warn')
+      await expect(service.retrieveSubject({ subjectId: subject.id })).rejects.toMatchObject({
+        statusCode: 500,
+        message: 'User does not have a valid role',
+      })
+      expect(warn).not.toHaveBeenCalled()
+    })
   })
 
   describe('searchSubject', () => {

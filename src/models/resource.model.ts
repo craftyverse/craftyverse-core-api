@@ -1,3 +1,4 @@
+import { SubjectOfferingEntity } from '@/models/subject-offering.model'
 import { SubjectEntity } from '@/models/subject.model'
 import { TimestampEntity } from '@/models/timestamp.model'
 import { UserEntity } from '@/models/users.model'
@@ -7,6 +8,7 @@ import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedCo
 // The migration owns the descending sort order of these indexes.
 @Index('IDX_resource_subject_created', { synchronize: false })
 @Index('IDX_resource_owner_created', { synchronize: false })
+@Index('IDX_resource_subject_offering', ['subjectId', 'subjectOfferingId'])
 @Check('CHK_resource_title', 'length(btrim(title)) > 0')
 @Check('CHK_resource_visibility', "visibility IN ('public', 'private')")
 @Check('CHK_resource_size_bytes', 'size_bytes >= 0')
@@ -22,6 +24,24 @@ export class ResourceEntity extends TimestampEntity {
   @ManyToOne(() => SubjectEntity, { nullable: false })
   @JoinColumn({ name: 'subject_id', referencedColumnName: 'id' })
   subject!: SubjectEntity
+
+  @Column({ name: 'subject_offering_id', type: 'uuid', nullable: true })
+  subjectOfferingId?: string
+
+  @ManyToOne(() => SubjectOfferingEntity, { nullable: true })
+  @JoinColumn([
+    {
+      name: 'subject_offering_id',
+      referencedColumnName: 'id',
+      foreignKeyConstraintName: 'FK_resource_offering_subject',
+    },
+    {
+      name: 'subject_id',
+      referencedColumnName: 'subjectId',
+      foreignKeyConstraintName: 'FK_resource_offering_subject',
+    },
+  ])
+  subjectOffering?: SubjectOfferingEntity
 
   @Column({ name: 'owner_user_id', type: 'uuid', nullable: false })
   ownerUserId!: string
