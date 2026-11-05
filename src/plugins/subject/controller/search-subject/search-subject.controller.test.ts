@@ -523,6 +523,7 @@ describe('searchSubjectController through app.inject', () => {
           academicPeriodId: period.id,
           code: 'COMP101-2026',
           status: 'active',
+          deliveryMode: 'campus',
         }),
       )
       await staff.save(

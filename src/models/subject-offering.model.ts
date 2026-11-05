@@ -1,8 +1,10 @@
 import { AcademicPeriodEntity } from '@/models/academic-period.model'
 import { InstitutionEntity } from '@/models/institution.model'
+import { SubjectOfferingEnrolmentEntity } from '@/models/subject-offering-enrolment.model'
 import { SubjectOfferingStaffEntity } from '@/models/subject-offering-staff.model'
 import { SubjectEntity } from '@/models/subject.model'
 import { TimestampEntity } from '@/models/timestamp.model'
+import type { CommonTypes } from '@craftyverse/types'
 import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, Unique } from 'typeorm'
 
 @Entity({ name: 'subject_offering' })
@@ -34,10 +36,13 @@ export class SubjectOfferingEntity extends TimestampEntity {
   code!: string
 
   @Column({ name: 'status', type: 'varchar', length: 50, nullable: false })
-  status!: string
+  status!: CommonTypes.SubjectOffering['status']
 
   @OneToMany(() => SubjectOfferingStaffEntity, (staff) => staff.subjectOffering)
   staff!: SubjectOfferingStaffEntity[]
+
+  @OneToMany(() => SubjectOfferingEnrolmentEntity, (enrolment) => enrolment.subjectOffering)
+  enrolments!: SubjectOfferingEnrolmentEntity[]
 
   @ManyToOne(() => SubjectEntity, (subject) => subject.offerings, { nullable: false })
   @JoinColumn([
@@ -68,4 +73,7 @@ export class SubjectOfferingEntity extends TimestampEntity {
     },
   ])
   academicPeriod!: AcademicPeriodEntity
+
+  @Column({ name: 'delivery_mode', type: 'varchar', length: 20, nullable: false })
+  deliveryMode!: CommonTypes.SubjectOffering['deliveryMode']
 }

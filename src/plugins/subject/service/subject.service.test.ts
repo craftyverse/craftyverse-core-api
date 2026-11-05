@@ -369,6 +369,7 @@ describe('createSubjectService', () => {
           academicPeriodId: period.id,
           code,
           status: 'active',
+          deliveryMode: 'campus',
         }),
       )
     }
@@ -435,11 +436,7 @@ describe('createSubjectService', () => {
           academicPeriodId: period.id,
           code: offering.code,
           status: offering.status,
-          TimestampSchema: {
-            createdAt: offering.createdAt.toISOString(),
-            updatedAt: offering.updatedAt.toISOString(),
-            deletedAt: null,
-          },
+          deliveryMode: offering.deliveryMode,
           academicPeriod: {
             id: period.id,
             institutionId: body.institutionId,

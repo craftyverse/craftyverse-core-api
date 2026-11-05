@@ -20,7 +20,7 @@ const transformOffering = (offering: SubjectOfferingEntity): CommonTypes.Subject
   academicPeriodId: offering.academicPeriodId,
   code: offering.code,
   status: offering.status,
-  TimestampSchema: transformTimestamps(offering),
+  deliveryMode: offering.deliveryMode,
   ...(offering.institution && { institution: transformInstitution(offering.institution) }),
   ...(offering.academicPeriod && {
     academicPeriod: {

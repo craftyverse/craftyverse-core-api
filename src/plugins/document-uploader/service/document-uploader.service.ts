@@ -57,7 +57,6 @@ export const createDocumentUploaderService = (
   }) => {
     const validatedFolderPath = validateFolderPath(folderPath)
     const validatedFileName = validateFileName(fileName)
-
     const objectKey = ['documents', userId, validatedFolderPath, validatedFileName].filter(Boolean).join('/')
     const measuredBody = measureUploadBody(body)
 
@@ -74,6 +73,8 @@ export const createDocumentUploaderService = (
       logger.error({ userId, objectKey, message })
       throw createHttpError.BadGateway(message)
     }
+
+    // TODO: Upload resource metadata to DB
 
     // Step 2: publish message to sqs
     const message = {
