@@ -1,6 +1,8 @@
 import { CourseSubjectEntity } from '@/models/course-subject.model'
 import { FacultyEntity } from '@/models/faculty.model'
 import { InstitutionEntity } from '@/models/institution.model'
+import { ResourceEntity } from '@/models/resource.model'
+import { SubjectOfferingEntity } from '@/models/subject-offering.model'
 import { TimestampEntity } from '@/models/timestamp.model'
 import { UserEntity } from '@/models/users.model'
 import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, Unique } from 'typeorm'
@@ -47,6 +49,12 @@ export class SubjectEntity extends TimestampEntity {
     },
   ])
   owningFaculty?: FacultyEntity
+
+  @OneToMany(() => SubjectOfferingEntity, (offering) => offering.subject)
+  offerings!: SubjectOfferingEntity[]
+
+  @OneToMany(() => ResourceEntity, (resource) => resource.subject)
+  resources!: ResourceEntity[]
 
   @Column({ name: 'type', type: 'varchar', length: 20, nullable: false })
   type!: string
